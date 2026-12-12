@@ -137,7 +137,7 @@ let D=null, S=blank(), editable=false, mode='loading', db=null, col=null, uid=nu
 const open=new Set(), pending=new Set(), inflight={}, chains={};
 let flushT=null, filt={q:'',hide:false,flag:false}, editBlk=null;
 
-function blank(){return {v:{micro:{},pharm:{},pathoma:{},bootcamp:{}},fa:{},set:{},blk:{},day:{},test:{}}}
+function blank(){return {v:{micro:{},pharm:{},pathoma:{},bootcamp:{}},fa:{},set:{},blk:{},day:{},test:{},anki:null}}
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -174,7 +174,8 @@ function index(){
 const vs=(r,row)=>S.v[r][row]||{};
 const isDone=(r,row)=>!!vs(r,row).d;
 const vlen=(r,o)=>{const s=vs(r,o.row);return s.len!=null?s.len:o.len};
-function stillSusp(r,o){const s=vs(r,o.row);return s.d&&!s.u&&o.cards>o.uns?o.cards-o.uns:0}
+function ankiV(r,o){const a=S.anki&&S.anki.v&&S.anki.v[r]&&S.anki.v[r][o.row];return a?{cards:a[0],uns:a[1]}:{cards:o.cards,uns:o.uns}}
+function stillSusp(r,o){const s=vs(r,o.row),a=ankiV(r,o);return s.d&&!s.u&&a.cards>a.uns?a.cards-a.uns:0}
 function resStats(r){
   let done=0,tot=0,mt=0,mw=0,ct=0,cw=0;
   for(const o of IDX[r].vids){tot++;const l=vlen(r,o)||0;mt+=l;ct+=o.cards;if(isDone(r,o.row)){done++;mw+=l;cw+=o.cards}}
@@ -190,7 +191,7 @@ function flagged(){const out=[];for(const r of RES)for(const o of IDX[r].vids){c
 
 /* ---------- persistence ---------- */
 function docKeys(){
-  const k=new Set(['fa','set']);
+  const k=new Set(['fa','set']);if(S.anki)k.add('anki');
   for(const r of RES)for(const row in S.v[r])k.add('v-'+r+'-'+IDX[r].h1of[row]);
   for(const id in S.blk)k.add('blk-'+id);for(const d in S.day)k.add('day-'+d);for(const n in S.test)k.add('test-'+n);
   return k;
@@ -200,6 +201,7 @@ function docBody(key){
   if(m=key.match(/^v-(\w+)-(\d+)$/)){const[,r,h]=m,items={};for(const row in S.v[r])if(String(IDX[r].h1of[row])===h){const s=S.v[r][row];if(s.d||s.len!=null||s.dt||s.u)items[row]=s}return Object.keys(items).length?{items}:null}
   if(key==='fa')return{rows:S.fa};
   if(key==='set')return{...S.set};
+  if(key==='anki')return S.anki?JSON.parse(JSON.stringify(S.anki)):null;
   if(m=key.match(/^blk-(.+)$/))return S.blk[m[1]]?{...S.blk[m[1]]}:null;
   if(m=key.match(/^day-(.+)$/))return S.day[m[1]]?{...S.day[m[1]]}:null;
   if(m=key.match(/^test-(.+)$/))return S.test[m[1]]?{...S.test[m[1]]}:null;
@@ -210,6 +212,7 @@ function docApply(key,data){
   if(m=key.match(/^v-(\w+)-(\d+)$/)){const[,r,h]=m;if(!S.v[r])return;for(const row in S.v[r])if(String(IDX[r].h1of[row])===h)delete S.v[r][row];if(data&&data.items)for(const row in data.items)S.v[r][row]={...data.items[row]};return}
   if(key==='fa'){S.fa=data&&data.rows?JSON.parse(JSON.stringify(data.rows)):{};return}
   if(key==='set'){S.set=data?{...data}:{};return}
+  if(key==='anki'){S.anki=data?JSON.parse(JSON.stringify(data)):null;return}
   if(m=key.match(/^blk-(.+)$/)){if(data)S.blk[m[1]]={...data};else delete S.blk[m[1]];return}
   if(m=key.match(/^day-(.+)$/)){if(data)S.day[m[1]]={...data};else delete S.day[m[1]];return}
   if(m=key.match(/^test-(.+)$/)){if(data)S.test[m[1]]={...data};else delete S.test[m[1]];return}
@@ -348,6 +351,7 @@ V.today=()=>{
 <section class="card"><h2>Progress</h2><div class="bars">${res}${fa}${qb}</div>
 <p class="note" style="margin-top:12px">Video lists and card counts come straight from your AnKing deck's #AK_Step1_v12 tags (read Nov 30, 2026). Only videos count toward progress, not the extra tag groups.</p></section>
 <section class="card"><h2>Anki: finished videos with suspended cards</h2>
+<div class="tools"><button class="btn sm" data-act="ankisync"${dis()}>Sync from Anki</button><label class="btn ghost sm" style="display:inline-flex;align-items:center;cursor:pointer">Import Anki progress file<input type="file" accept=".json,application/json" class="ankifile" hidden></label><span class="muted">${S.anki?'Suspended counts from your Anki on '+esc(fmtD(S.anki.date))+'.':'Suspended counts are from Nov 30. Import an Anki progress file to refresh them.'}</span></div>
 ${fl.length?`<p class="note">These are flagged only. Nothing here changes your Anki deck; you unsuspend them yourself. Paste a search into Anki's Browse window, then tick "I've unsuspended these" to clear the flag.</p>
 <div class="tools">${copyBtn('is:suspended ('+fl.map(x=>'"'+x.o.q+'"').join(' or ')+')','Copy one search for all '+fl.length)}</div>
 <div class="scroll"><table class="stack"><thead><tr><th>Video</th><th>Resource</th><th class="n">Still suspended</th><th>Search</th><th>Done in Anki</th></tr></thead><tbody>
@@ -392,11 +396,11 @@ function resView(r){
     return `<tr><td><label class="ck"><input type="checkbox" id="vd-${id}" data-k="vd" data-r="${r}" data-i="${o.row}"${st.d?' checked':''} aria-label="Done"${dis()}></label></td>
 <td class="vname">${esc(o.name)}</td>
 <td class="n"><input type="number" min="0" id="vl-${id}" class="${o.len==null&&st.len==null?'blank':''}" data-k="vlen" data-r="${r}" data-i="${o.row}" value="${esc(L??'')}" aria-label="Length in minutes" style="width:4.5em"${dis()}></td>
-<td class="n">${o.cards}</td><td class="n">${o.uns}</td>
-<td>${ss?`<span class="flag">${ss} suspended</span>`:(st.d&&o.cards>o.uns&&st.u?'<span class="okc">Unsuspended</span>':'')}</td>
+<td class="n">${ankiV(r,o).cards}</td><td class="n">${ankiV(r,o).uns}</td>
+<td>${ss?`<span class="flag">${ss} suspended</span>`:(st.d&&ankiV(r,o).cards>ankiV(r,o).uns&&st.u?'<span class="okc">Unsuspended</span>':'')}</td>
 <td><input type="date" id="vt-${id}" data-k="vdt" data-r="${r}" data-i="${o.row}" value="${esc(st.dt||'')}" aria-label="Date done"${dis()}></td>
 <td>${copyBtn('"'+o.q+'"')}</td></tr>`};
-  const head=`<thead><tr><th>Done</th><th>Video</th><th class="n">Min</th><th class="n">v12 cards</th><th class="n">Unsusp. Nov 30</th><th>Anki flag</th><th>Date done</th><th>Anki search</th></tr></thead>`;
+  const head=`<thead><tr><th>Done</th><th>Video</th><th class="n">Min</th><th class="n">v12 cards</th><th class="n">Unsusp. ${S.anki?esc(pd(S.anki.date).toLocaleDateString(undefined,{month:'short',day:'numeric'})):'Nov 30'}</th><th>Anki flag</th><th>Date done</th><th>Anki search</th></tr></thead>`;
   const body=g=>{let h='';for(const k of g.kids){if(k.kids){const inner=k.kids.filter(o=>!o.kids&&match(o));if(filtering&&!inner.length)continue;const gs=groupStats(r,k);h+=`<tr class="h2row"><td></td><td colspan="7">${esc(k.name)} <span class="muted">· ${gs.d}/${gs.t} done · ${Math.round(gs.m)} min · ${gs.c} cards</span></td></tr>`+inner.map(vrow).join('')}else if(match(k))h+=vrow(k)}return h};
   const secs=IDX[r].secs.map(g=>{
     const gs=groupStats(r,g),isOpen=filtering||open.has(r+g.row),b=isOpen?body(g):'';
@@ -521,7 +525,7 @@ function mastery(){
     const seen=new Set();let vd=0,vt=0;
     for(const w of D.weak)if(sys.includes(w[0]))for(const[r,lo,hi2]of w[1])for(const o of IDX[r].vids)if(o.row>=lo&&o.row<=hi2&&!seen.has(r+o.row)){seen.add(r+o.row);vt++;if(isDone(r,o.row))vd++}
     let q=0,c=0;for(const b of all)if(sys.includes(b.subj)){q+=+b.q||0;c+=+b.c||0}
-    const tag=(secs.find(o=>o.q)||{q:''}).q.split('::').slice(0,3).join('::'),at=h.cards||0,as=num(S.set['anki-'+hi]),ap=as!=null&&at?Math.min(1,as/at):0;
+    const tag=(secs.find(o=>o.q)||{q:''}).q.split('::').slice(0,3).join('::'),at=(S.anki&&S.anki.ch&&S.anki.ch[hi]&&S.anki.ch[hi][1])||h.cards||0,as=num(S.set['anki-'+hi]),ap=as!=null&&at?Math.min(1,as/at):0;
     const acc=q?c/q:null,qc=q?Math.max(0,Math.min(1,(acc-.45)/.30))*Math.min(1,q/100):0;
     const vp=vt?vd/vt:0,fs=(fp[0]*3+fp[1]*1.5+fp[2]*.5)/5;
     const score=Math.round(35*vp+20*ap+40*qc+5*fs);
@@ -544,6 +548,7 @@ ${mbar('Videos',x.vp,x.vt?Math.round(x.vp*100)+'%':'—')}${mbar('Anki',x.ap,x.a
 <div class="mnext"><b style="color:var(--ink)">Next:</b> ${esc(x.next)}${x.q?` · ${x.q} Qs logged at ${pct(x.acc)}`:''}</div></article>`).join('')}</div></section>
 <section class="card" id="anki-counts"><h2>Update Anki cards seen</h2>
 <p class="note">The site can't read your Anki deck, so you enter these counts yourself whenever you like (once a week is plenty). For each chapter, tap <b>Copy search</b>, paste it into Anki's Browse search bar, and type the number of cards Browse shows into the box. The search finds the chapter's AnKing v12 First Aid cards that aren't new (cards you've seen at least once). It only looks at your deck and never changes it. ${S.set.ankiDate?'Last updated '+esc(fmtD(S.set.ankiDate))+'.':''}</p>
+<p class="note">Or skip the typing: on your Mac, open Anki and press <b>Sync from Anki</b> here in Chrome. It reads (never changes) how many cards you've seen in each chapter and whether your finished videos still have suspended cards, and saves that to your account so your phone sees it too. You can also import a progress file from Claude.</p><div class="tools"><button class="btn sm" data-act="ankisync"${dis()}>Sync from Anki</button><label class="btn ghost sm" style="display:inline-flex;align-items:center;cursor:pointer">Import Anki progress file<input type="file" accept=".json,application/json" class="ankifile" hidden></label></div>
 <div class="scroll"><table class="stack"><thead><tr><th>Chapter</th><th>Anki search</th><th>Cards seen</th><th class="n">Of v12 cards</th><th class="n">Seen</th></tr></thead><tbody>
 ${mastery().map(x=>`<tr><td>${esc(x.name)}</td><td>${x.tag?copyBtn('"'+x.tag+'" -is:new'):'<span class="muted">no AnKing tags</span>'}</td><td>${x.at?`<input type="number" min="0" id="ak-${x.hi}" data-k="set" data-f="anki-${x.hi}" value="${esc(x.as??'')}" aria-label="Cards seen in ${esc(x.name)}"${dis()}>`:''}</td><td class="n">${x.at||''}</td><td class="n">${x.as!=null&&x.at?Math.round(x.ap*100)+'%':''}</td></tr>`).join('')}
 </tbody></table></div></section>
@@ -559,6 +564,62 @@ ${mastery().map(x=>`<tr><td>${esc(x.name)}</td><td>${x.tag?copyBtn('"'+x.tag+'" 
 <li>Practice tests don't report scores by topic, so they don't count here.</li></ul></section>`;
 };
 document.addEventListener('change',e=>{if(e.target.id==='msort'){msort=e.target.value;render()}});
+
+
+function importAnki(text){
+  let j;try{j=JSON.parse(text)}catch(e){toast('That file could not be read.');return}
+  if(!j||j.format!=='step1-anki-progress'||!j.chapters||!j.videos){toast("That isn't a Step 1 Anki progress file.");return}
+  const st=t=>String(t||'').replace(/^"?tag:/,'').replace(/"$/,'');
+  const ch={};let nc=0,nv=0;
+  IDX.fa.rows.forEach((o,hi)=>{if(o.t!=='h1')return;let k=null;for(let i=hi+1;i<IDX.fa.rows.length&&IDX.fa.rows[i].t!=='h1';i++)if(IDX.fa.rows[i].q){k=st(IDX.fa.rows[i].q).split('::').slice(0,3).join('::');break}
+    const c=k&&j.chapters[k];if(c&&typeof c.seen==='number'){ch[hi]=[c.seen,c.total||o.cards||0];S.set['anki-'+hi]=c.seen;nc++}});
+  const v={};for(const r of RES){v[r]={};for(const o of IDX[r].vids){const x=j.videos[st(o.q)];if(x&&typeof x.total==='number'){v[r][o.row]=[x.total,x.active??x.total];nv++}}}
+  if(!nc&&!nv){toast('Nothing in that file matched your tracker.');return}
+  const date=(String(j.generated||'').match(/^\d{4}-\d{2}-\d{2}/)||[TODAY()])[0];
+  S.anki={date,ch,v};S.set.ankiDate=date;save('anki');save('set');
+  toast(`Imported ${nc} chapters and ${nv} videos from ${fmtD(date)}`);render();
+}
+document.addEventListener('change',e=>{
+  if(!e.target.matches||!e.target.matches('input.ankifile'))return;
+  const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
+  if(!editable){toast('Still loading your saved progress…');return}
+  f.text().then(importAnki).catch(()=>toast('That file could not be read.'));
+});
+
+
+async function ac(action,params){
+  const r=await fetch('http://127.0.0.1:8765',{method:'POST',body:JSON.stringify({action,version:6,params:params||{}})});
+  const j=await r.json();if(j&&j.error)throw new Error('Anki says: '+j.error);return j&&'result' in j?j.result:j;
+}
+let syncing=false;
+async function syncAnki(){
+  if(syncing)return;if(!editable){toast('Still loading your saved progress…');return}
+  if(/iPhone|iPad|Android/i.test(navigator.userAgent)){toast('Sync from Anki works on your Mac, in Chrome, with Anki open. Your phone picks up the results.');return}
+  syncing=true;const msg=m=>status(m);
+  try{
+    msg('Asking Anki for permission… (check Anki for a popup)');
+    let perm;
+    try{perm=await ac('requestPermission')}catch(e){
+      if(e instanceof TypeError)throw new Error("Couldn't reach Anki. Open Anki on this Mac and make sure the AnkiConnect add-on is installed. In Chrome, allow \"local network access\" if it asks. Safari blocks this, so use Chrome.");
+      throw e}
+    if(!perm||perm.permission!=='granted')throw new Error('Anki said no to this site. Restart Anki, press Sync again and click Yes in the popup, or add https://crpperry62.github.io to webCorsOriginList in the AnkiConnect config.');
+    const q=t=>'"'+String(t).replace(/^"?tag:/,'').replace(/"$/,'')+'"';
+    const jobs=[];
+    IDX.fa.rows.forEach((o,hi)=>{if(o.t!=='h1')return;let k=null;for(let i=hi+1;i<IDX.fa.rows.length&&IDX.fa.rows[i].t!=='h1';i++)if(IDX.fa.rows[i].q){k=IDX.fa.rows[i].q.replace(/^"?tag:/,'').split('::').slice(0,3).join('::');break}
+      if(k)jobs.push({ch:hi,all:q(k),part:q(k)+' -is:new'})});
+    for(const r of RES)for(const o of IDX[r].vids)if(isDone(r,o.row)&&o.q)jobs.push({r,row:o.row,all:q(o.q),part:q(o.q)+' -is:suspended'});
+    const acts=jobs.flatMap(j=>[j.all,j.part]).map(query=>({action:'findCards',params:{query}}));
+    const out=[];
+    for(let i=0;i<acts.length;i+=100){msg('Reading your Anki deck… '+Math.round(i/acts.length*100)+'%');out.push(...await ac('multi',{actions:acts.slice(i,i+100)}))}
+    const len=x=>{const v=x&&typeof x==='object'&&!Array.isArray(x)&&'result' in x?x.result:x;if(x&&x.error)throw new Error('Anki says: '+x.error);return Array.isArray(v)?v.length:0};
+    const ch={...((S.anki&&S.anki.ch)||{})},v={};for(const r of RES)v[r]={...((S.anki&&S.anki.v&&S.anki.v[r])||{})};
+    jobs.forEach((j,i)=>{const a=len(out[2*i]),b=len(out[2*i+1]);if(j.ch!=null){if(a){ch[j.ch]=[b,a];S.set['anki-'+j.ch]=b}}else if(a)v[j.r][j.row]=[a,b]});
+    S.anki={date:TODAY(),ch,v,src:'ankiconnect'};S.set.ankiDate=TODAY();save('anki');save('set');
+    const nv=jobs.filter(j=>j.r).length;toast(`Synced ${jobs.length-nv} chapters and ${nv} finished videos from Anki`);render();
+    if(mode!=='db')status('Synced from Anki. Saved in this browser.');
+  }catch(e){status(e.message||String(e));toast('Sync from Anki failed. See the message at the top.')}
+  finally{syncing=false}
+}
 
 /* ---------- charts ---------- */
 function lineChart(el,{n,xl,series,ymax,yfmt,tipx}){
@@ -653,6 +714,7 @@ document.addEventListener('click',async e=>{
   if(a==='copy'){try{await navigator.clipboard.writeText(b.dataset.q);toast('Copied. Paste it into Anki\'s Browse search.')}catch(err){$('#bk')?($('#bk').value=b.dataset.q):0;toast('Copy was blocked. '+($('#bk')?'The search is in the Backup box below.':'Select the text and copy it yourself.'))}}
   else if(a==='signout'){await sb.auth.signOut();toast('Signed out')}
   else if(a==='toanki'){document.getElementById('anki-counts')?.scrollIntoView({block:'start'})}
+  else if(a==='ankisync'){syncAnki()}
   else if(a==='jump'){const r=document.getElementById('row-'+TODAY());if(r)r.scrollIntoView({block:'center'});else toast('Today is outside the plan dates.')}
   else if(a==='expand'){for(const g of IDX[b.dataset.r].secs)open.add(b.dataset.r+g.row);render()}
   else if(a==='collapse'){for(const g of IDX[b.dataset.r].secs)open.delete(b.dataset.r+g.row);render()}

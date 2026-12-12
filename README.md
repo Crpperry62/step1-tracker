@@ -14,6 +14,7 @@ It's a static site (plain HTML and JavaScript, no build step), hosted on GitHub 
 | `supabase/schema.sql` | The database table and its privacy rules |
 | `vendor/supabase.js` | supabase-js 2.119.2 (MIT), bundled so the app needs no CDN |
 | `manifest.webmanifest`, `icons/`, `sw.js` | Home-screen app name, icon and install support (the service worker caches nothing) |
+| `tools/anki_progress.py` | Builds an Anki progress import file from exported card data (read-only) |
 | `tools/extract.py` | Rebuilds `data.json` from the spreadsheet |
 
 ## Set up sync (about 10 minutes, once)
@@ -28,6 +29,25 @@ It's a static site (plain HTML and JavaScript, no build step), hosted on GitHub 
 8. Optional, after you've signed in once: in **Authentication > Sign In / Providers**, turn off **Allow new users to sign up** so nobody else can make an account on your project.
 
 Free Supabase projects pause after a week with no activity; opening the dashboard and clicking **Restore** wakes them up, and no data is lost.
+
+## Sync from Anki (Mac, Chrome)
+
+The **Sync from Anki** button (Today and Topic mastery tabs) reads your AnKing deck through the AnkiConnect add-on and saves the results to your account, so your phone sees them too. It only uses read-only AnkiConnect actions (`requestPermission`, `findCards`, `multi`) and never changes, suspends or unsuspends anything.
+
+What it reads:
+- Cards seen in each First Aid chapter: `"tag:#AK_Step1_v12::#FirstAid::<chapter>" -is:new`, out of all cards with that tag.
+- For each video you've ticked done: total cards, and cards that aren't suspended (`-is:suspended`). These counts drive the "still suspended" flags.
+
+Setup (once):
+1. In Anki: **Tools > Add-ons > Get Add-ons**, enter code `2055492159` (AnkiConnect), then restart Anki.
+2. **Tools > Add-ons >** select AnkiConnect **> Config**. Change `webCorsOriginList` to `["http://localhost", "https://crpperry62.github.io"]`, click Save, and restart Anki.
+3. With Anki open, open the site in **Chrome** on the same Mac and press **Sync from Anki**. If Chrome asks to allow access to devices on your local network, click Allow. If Anki shows a popup asking whether to allow this site, click Yes.
+
+Safari and phones can't reach Anki on your Mac, so sync on the Mac. The copy hosted on claude.ai can't sync either, because its pages aren't allowed to call other addresses. There, use the import file or type the counts in.
+
+## Anki progress import file (fallback)
+
+`tools/anki_progress.py` turns exported card data (for example, pages saved from the AnkiMCP connector) into `step1-anki-progress.json`, which the site imports with **Import Anki progress file**. The format is `{"format": "step1-anki-progress", "version": 1, "generated": ISO-time, "chapters": {"<FA chapter tag>": {"seen", "total"}}, "videos": {"<video tag>": {"total", "active"}}}`, where tags have no `tag:` prefix. Run `python3 tools/anki_progress.py data.json cards*.json -o step1-anki-progress.json` (use `--inspect` first to check the fields). It's read-only.
 
 ## Add it to your phone's home screen
 
