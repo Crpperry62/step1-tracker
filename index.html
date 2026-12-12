@@ -615,7 +615,7 @@ function mastery(){
     const vp=vt?vd/vt:0,fs=fp;
     const score=Math.round(35*vp+20*ap+40*qc+5*fs);
     const lvl=score>=75?'Mastered':score>=50?'Solid':score>=25?'Building':score>0?'Started':'Not started';
-    const next=vp<.5&&vt?'Finish the videos ('+vd+' of '+vt+' done)':at&&ap<.5?'Work through the Anki cards ('+(as==null?'count not entered yet':Math.round(ap*100)+'% seen')+')':q<100?'Do more questions ('+q+' so far; aim for 100+)':acc<.7?'Review incorrects; accuracy is '+pct(acc):fp<1?'Finish the First Aid chapter ('+Math.round(fp*100)+'% done)':'Keep it fresh with mixed blocks';
+    const next=vp<.5&&vt?'Finish the videos ('+vd+' of '+vt+' done)':at&&ap<.5?'Work through the Anki cards ('+(as==null?'count not entered yet':Math.round(ap*100)+'% mature')+')':q<100?'Do more questions ('+q+' so far; aim for 100+)':acc<.7?'Review incorrects; accuracy is '+pct(acc):fp<1?'Finish the First Aid chapter ('+Math.round(fp*100)+'% done)':'Keep it fresh with mixed blocks';
     return{ch,name:h.name.replace(/\s+\(pp\..*$/,''),pages:h.pages||0,pp:(h.name.match(/\(pp\.\s*([^)]+)\)/)||[])[1]||'',vd,vt,vp,fp,fs,q,acc,qc,score,lvl,next,hi,tag,at,as,ap};
   });
 }
@@ -626,22 +626,22 @@ V.mastery=()=>{
   const cnt=l=>m.filter(x=>x.lvl===l).length;
   if(msort==='low')m=m.slice().sort((a,b)=>a.score-b.score);else if(msort==='high')m=m.slice().sort((a,b)=>b.score-a.score);
   const opt=(v,l)=>`<option value="${v}"${msort===v?' selected':''}>${l}</option>`;
-  return `<section class="card"><div style="display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center">${ring(ov)}<div><h2 style="margin:0 0 4px">Overall mastery: ${ov} / 100</h2><p class="muted" style="margin:0">${cnt('Mastered')} mastered · ${cnt('Solid')} solid · ${cnt('Building')} building · ${cnt('Started')+cnt('Not started')} just starting.</p><button class="btn ghost sm" style="margin-top:8px" data-act="toanki">Update Anki cards seen</button></div></div></section>
+  return `<section class="card"><div style="display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center">${ring(ov)}<div><h2 style="margin:0 0 4px">Overall mastery: ${ov} / 100</h2><p class="muted" style="margin:0">${cnt('Mastered')} mastered · ${cnt('Solid')} solid · ${cnt('Building')} building · ${cnt('Started')+cnt('Not started')} just starting.</p><button class="btn ghost sm" style="margin-top:8px" data-act="toanki">Update Anki mature cards</button></div></div></section>
 <section><div class="tools"><label class="muted">Sort <select id="msort" aria-label="Sort topics">${opt('fa','First Aid order')}${opt('low','Weakest first')}${opt('high','Strongest first')}</select></label></div>
 <div class="mgrid">${m.map(x=>`<article class="mcard">${ring(x.score)}<div><h3>${esc(x.name)}</h3><span class="lvl">${x.lvl}</span> <span class="muted" style="font-size:13px">FA pp. ${esc(x.pp)}</span>
 ${mbar('Videos',x.vp,x.vt?Math.round(x.vp*100)+'%':'—')}${mbar('Anki',x.ap,x.at?(x.as==null?'—':Math.round(x.ap*100)+'%'):'n/a')}${mbar('Questions',x.qc,x.q?Math.round(x.qc*100)+'%':'—')}</div>
 <div class="mnext"><b style="color:var(--ink)">Next:</b> ${esc(x.next)}${x.q?` · ${x.q} Qs logged at ${pct(x.acc)}`:''}</div></article>`).join('')}</div></section>
-<section class="card" id="anki-counts"><h2>Update Anki cards seen</h2>
+<section class="card" id="anki-counts"><h2>Update Anki mature cards</h2>
 <p class="note">On your Mac, press Sync from Anki. Or by hand: tap Copy search, paste it into Anki's Browse, and type the card count it shows.</p><div class="tools"><button class="btn sm" data-act="ankisync"${dis()}>Sync from Anki</button></div>
-<div class="scroll"><table class="stack"><thead><tr><th>Chapter</th><th>Anki search</th><th>Cards seen</th><th class="n">Of v12 cards</th><th class="n">Seen</th></tr></thead><tbody>
-${mastery().map(x=>`<tr><td>${esc(x.name)}</td><td>${x.tag?copyBtn('"'+x.tag+'" -is:new'):'<span class="muted">no AnKing tags</span>'}</td><td>${x.at?`<input type="number" min="0" id="ak-${x.hi}" data-k="set" data-f="anki-${x.hi}" value="${esc(x.as??'')}" aria-label="Cards seen in ${esc(x.name)}"${dis()}>`:''}</td><td class="n">${x.at||''}</td><td class="n">${x.as!=null&&x.at?Math.round(x.ap*100)+'%':''}</td></tr>`).join('')}
+<div class="scroll"><table class="stack"><thead><tr><th>Chapter</th><th>Anki search</th><th>Mature cards</th><th class="n">Of v12 cards</th><th class="n">Mature</th></tr></thead><tbody>
+${mastery().map(x=>`<tr><td>${esc(x.name)}</td><td>${x.tag?copyBtn('"'+x.tag+'" prop:ivl>=21'):'<span class="muted">no AnKing tags</span>'}</td><td>${x.at?`<input type="number" min="0" id="ak-${x.hi}" data-k="set" data-f="anki-${x.hi}" value="${esc(x.as??'')}" aria-label="Mature cards in ${esc(x.name)}"${dis()}>`:''}</td><td class="n">${x.at||''}</td><td class="n">${x.as!=null&&x.at?Math.round(x.ap*100)+'%':''}</td></tr>`).join('')}
 </tbody></table></div></section>
 <details class="card"><summary><b>How the score works</b></summary>
 <div class="bars" style="max-width:640px">${bar('Questions (40)',40,100,'40 pts')}${bar('Videos (35)',35,100,'35 pts')}${bar('Anki (20)',20,100,'20 pts')}${bar('First Aid (5)',5,100,'5 pts')}</div>
 <ul class="note">
 <li><b>Questions, 40 points:</b> your combined UWorld and AMBOSS accuracy for the matching subject. 45% or lower scores 0, and 75% or higher scores full marks. It's scaled down until you've done 100 questions in that subject, so one lucky block can't max it out. Public Health combines Biostatistics and Ethics, and Biochemistry combines Biochemistry and Genetics. Mixed / Random blocks don't count toward any topic.</li>
 <li><b>Videos, 35 points:</b> the share of matching Bootcamp, Pathoma and Sketchy videos you've ticked. These use the same mappings as the Weak areas tab (for example, Microbiology includes all of Sketchy Micro).</li>
-<li><b>Anki, 20 points:</b> the cards seen that you entered above, divided by the chapter's AnKing v12 First Aid card count. A chapter scores 0 here until you enter a count.</li>
+<li><b>Anki, 20 points:</b> the chapter's mature cards (interval of 21 days or more), divided by the chapter's AnKing v12 First Aid card count. A chapter scores 0 here until you enter a count.</li>
 <li><b>First Aid, 5 points:</b> the share of the chapter's First Aid sections you've ticked complete. It isn't drawn on the cards.</li>
 <li><b>Levels:</b> Started is 1 to 24, Building is 25 to 49, Solid is 50 to 74, and Mastered is 75 or higher.</li>
 <li>Practice tests don't report scores by topic, so they don't count here.</li></ul></details>`;
@@ -667,10 +667,10 @@ async function syncAnki(){
       if(e instanceof TypeError)throw new Error("Couldn't reach Anki. Open Anki on this Mac and make sure the AnkiConnect add-on is installed. In Chrome, allow \"local network access\" if it asks. Safari blocks this, so use Chrome.");
       throw e}
     if(!perm||perm.permission!=='granted')throw new Error('Anki said no to this site. Restart Anki, press Sync again and click Yes in the popup, or add https://crpperry62.github.io to webCorsOriginList in the AnkiConnect config.');
-    const q=t=>'"'+String(t).replace(/^"?tag:/,'').replace(/"$/,'')+'"';
+    const q=t=>'"tag:'+String(t).replace(/^"?tag:/,'').replace(/"$/,'')+'"';
     const jobs=[];
     IDX.fa.rows.forEach((o,hi)=>{if(o.t!=='h1')return;let k=null;for(let i=hi+1;i<IDX.fa.rows.length&&IDX.fa.rows[i].t!=='h1';i++)if(IDX.fa.rows[i].q){k=IDX.fa.rows[i].q.replace(/^"?tag:/,'').split('::').slice(0,3).join('::');break}
-      if(k)jobs.push({ch:hi,all:q(k),part:q(k)+' -is:new'})});
+      if(k)jobs.push({ch:hi,all:q(k),part:q(k)+' prop:ivl>=21'})});
     for(const r of RES)for(const o of IDX[r].vids)if(isDone(r,o.row)&&o.q)jobs.push({r,row:o.row,all:q(o.q),part:q(o.q)+' -is:suspended'});
     const acts=jobs.flatMap(j=>[j.all,j.part]).map(query=>({action:'findCards',params:{query}}));
     const out=[];

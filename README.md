@@ -34,7 +34,7 @@ Free Supabase projects pause after a week with no activity; opening the dashboar
 The **Sync from Anki** button (Today and Topic mastery tabs) reads your AnKing deck through the AnkiConnect add-on and saves the results to your account, so your phone sees them too. It only uses read-only AnkiConnect actions (`requestPermission`, `findCards`, `multi`) and never changes, suspends or unsuspends anything.
 
 What it reads:
-- Cards seen in each First Aid chapter: `"tag:#AK_Step1_v12::#FirstAid::<chapter>" -is:new`, out of all cards with that tag.
+- Mature cards in each First Aid chapter (interval 21+ days): `"tag:#AK_Step1_v12::#FirstAid::<chapter>" prop:ivl>=21`, out of all cards with that tag.
 - For each video you've ticked done: total cards, and cards that aren't suspended (`-is:suspended`). These counts drive the "still suspended" flags.
 
 Setup (once):
