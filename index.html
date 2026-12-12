@@ -35,6 +35,12 @@ button{cursor:pointer}
 .brand{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 20px}
 .brand h1{font-size:clamp(26px,4vw,40px);font-weight:800}
 .brand .cd{font-family:"Red Hat Display";font-weight:700;font-size:18px;color:#ffd0e1}
+.hright{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+.ankibar{display:flex;align-items:center;gap:10px;font-size:13px;color:#c7d0ea}
+.ankibar button{border:1px solid #ffffff55;background:#ffffff14;color:#fff;border-radius:10px;padding:6px 12px;min-height:38px;font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:8px}
+.ankibar button:hover{background:#ffffff26}
+.ankibar .dot{width:9px;height:9px;border-radius:50%;background:#ff4d8d;flex:none}
+.ankibar .stale{color:#ffd0e1}
 .status{font-size:14px;color:#c7d0ea;min-height:21px}
 nav{display:flex;gap:4px;overflow-x:auto;margin-top:10px;scrollbar-width:none}
 nav a{flex:none;color:#d6ddf2;text-decoration:none;padding:10px 14px;border-radius:10px 10px 0 0;font-weight:600;font-size:15px}
@@ -121,7 +127,7 @@ textarea{width:100%;min-height:120px;font-size:13px;font-family:ui-monospace,mon
 </head>
 <body>
 <header class="top"><div class="wrap">
-<div class="brand"><h1>Step 1 study tracker</h1><span class="cd" id="cd"></span></div>
+<div class="brand"><h1>Step 1 study tracker</h1><div class="hright"><span class="cd" id="cd"></span><div id="ankibar" class="ankibar"></div></div></div>
 <div class="status" id="status">Loading your plan…</div>
 <nav id="nav" aria-label="Sections"></nav>
 </div></header>
@@ -294,6 +300,8 @@ function render(){
   $('#nav').innerHTML=NAV.map(([k,l])=>`<a href="#${k}"${k===v?' aria-current="page"':''}>${l}</a>`).join('');
   const days=Math.max(0,Math.round((pd(EXAM)-pd(TODAY()))/864e5));
   $('#cd').textContent=days+' days to Step 1 · Sat Apr 3';
+  const ad=S.anki&&S.anki.src==='ankiconnect'?S.anki.date:S.set.ankiDate,age=ad?Math.round((pd(TODAY())-pd(ad))/864e5):null,stale=age==null||age>=7;
+  $('#ankibar').innerHTML=`<button data-act="ankisync"${editable&&!syncing?'':' disabled'}>${stale?'<span class="dot" aria-hidden="true"></span>':''}${syncing?'Syncing…':'Sync from Anki'}</button><span class="${stale?'stale':''}">${age==null?'Not synced yet':age===0?'Anki synced today':age===1?'Anki synced yesterday':'Anki synced '+age+' days ago'}${stale&&age!=null?' · time to sync':''}</span>`;
   $('#app').innerHTML=(V[v]||V.today)();
   if(v==='charts')drawCharts();
   const cur=document.querySelector('nav a[aria-current]');if(cur)cur.scrollIntoView({block:'nearest',inline:'nearest'});
@@ -595,7 +603,7 @@ let syncing=false;
 async function syncAnki(){
   if(syncing)return;if(!editable){toast('Still loading your saved progress…');return}
   if(/iPhone|iPad|Android/i.test(navigator.userAgent)){toast('Sync from Anki works on your Mac, in Chrome, with Anki open. Your phone picks up the results.');return}
-  syncing=true;const msg=m=>status(m);
+  syncing=true;render();const msg=m=>status(m);
   try{
     msg('Asking Anki for permission… (check Anki for a popup)');
     let perm;
@@ -618,7 +626,7 @@ async function syncAnki(){
     const nv=jobs.filter(j=>j.r).length;toast(`Synced ${jobs.length-nv} chapters and ${nv} finished videos from Anki`);render();
     if(mode!=='db')status('Synced from Anki. Saved in this browser.');
   }catch(e){status(e.message||String(e));toast('Sync from Anki failed. See the message at the top.')}
-  finally{syncing=false}
+  finally{syncing=false;render()}
 }
 
 /* ---------- charts ---------- */
