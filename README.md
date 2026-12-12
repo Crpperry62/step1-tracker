@@ -14,7 +14,6 @@ It's a static site (plain HTML and JavaScript, no build step), hosted on GitHub 
 | `supabase/schema.sql` | The database table and its privacy rules |
 | `vendor/supabase.js` | supabase-js 2.119.2 (MIT), bundled so the app needs no CDN |
 | `manifest.webmanifest`, `icons/`, `sw.js` | Home-screen app name, icon and install support (the service worker caches nothing) |
-| `tools/anki_progress.py` | Builds an Anki progress import file from exported card data (read-only) |
 | `tools/extract.py` | Rebuilds `data.json` from the spreadsheet |
 
 ## Set up sync (about 10 minutes, once)
@@ -43,11 +42,7 @@ Setup (once):
 2. **Tools > Add-ons >** select AnkiConnect **> Config**. Change `webCorsOriginList` to `["http://localhost", "https://crpperry62.github.io"]`, click Save, and restart Anki.
 3. With Anki open, open the site in **Chrome** on the same Mac and press **Sync from Anki**. If Chrome asks to allow access to devices on your local network, click Allow. If Anki shows a popup asking whether to allow this site, click Yes.
 
-Safari and phones can't reach Anki on your Mac, so sync on the Mac. The copy hosted on claude.ai can't sync either, because its pages aren't allowed to call other addresses. There, use the import file or type the counts in.
-
-## Anki progress import file (fallback)
-
-`tools/anki_progress.py` turns exported card data (for example, pages saved from the AnkiMCP connector) into `step1-anki-progress.json`, which the site imports with **Import Anki progress file**. The format is `{"format": "step1-anki-progress", "version": 1, "generated": ISO-time, "chapters": {"<FA chapter tag>": {"seen", "total"}}, "videos": {"<video tag>": {"total", "active"}}}`, where tags have no `tag:` prefix. Run `python3 tools/anki_progress.py data.json cards*.json -o step1-anki-progress.json` (use `--inspect` first to check the fields). It's read-only.
+Safari and phones can't reach Anki on your Mac, so sync on the Mac. The copy hosted on claude.ai can't sync either, because its pages aren't allowed to call other addresses. There, type the counts into the Topic mastery tab instead.
 
 ## Add it to your phone's home screen
 

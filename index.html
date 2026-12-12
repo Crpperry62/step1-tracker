@@ -359,7 +359,7 @@ V.today=()=>{
 <section class="card"><h2>Progress</h2><div class="bars">${res}${fa}${qb}</div>
 <p class="note" style="margin-top:12px">Video lists and card counts come straight from your AnKing deck's #AK_Step1_v12 tags (read Nov 30, 2026). Only videos count toward progress, not the extra tag groups.</p></section>
 <section class="card"><h2>Anki: finished videos with suspended cards</h2>
-<div class="tools"><button class="btn sm" data-act="ankisync"${dis()}>Sync from Anki</button><label class="btn ghost sm" style="display:inline-flex;align-items:center;cursor:pointer">Import Anki progress file<input type="file" accept=".json,application/json" class="ankifile" hidden></label><span class="muted">${S.anki?'Suspended counts from your Anki on '+esc(fmtD(S.anki.date))+'.':'Suspended counts are from Nov 30. Import an Anki progress file to refresh them.'}</span></div>
+<div class="tools"><button class="btn sm" data-act="ankisync"${dis()}>Sync from Anki</button><span class="muted">${S.anki?'Suspended counts from your Anki on '+esc(fmtD(S.anki.date))+'.':'Suspended counts are from Nov 30. Press Sync from Anki on your Mac to refresh them.'}</span></div>
 ${fl.length?`<p class="note">These are flagged only. Nothing here changes your Anki deck; you unsuspend them yourself. Paste a search into Anki's Browse window, then tick "I've unsuspended these" to clear the flag.</p>
 <div class="tools">${copyBtn('is:suspended ('+fl.map(x=>'"'+x.o.q+'"').join(' or ')+')','Copy one search for all '+fl.length)}</div>
 <div class="scroll"><table class="stack"><thead><tr><th>Video</th><th>Resource</th><th class="n">Still suspended</th><th>Search</th><th>Done in Anki</th></tr></thead><tbody>
@@ -556,7 +556,7 @@ ${mbar('Videos',x.vp,x.vt?Math.round(x.vp*100)+'%':'—')}${mbar('Anki',x.ap,x.a
 <div class="mnext"><b style="color:var(--ink)">Next:</b> ${esc(x.next)}${x.q?` · ${x.q} Qs logged at ${pct(x.acc)}`:''}</div></article>`).join('')}</div></section>
 <section class="card" id="anki-counts"><h2>Update Anki cards seen</h2>
 <p class="note">The site can't read your Anki deck, so you enter these counts yourself whenever you like (once a week is plenty). For each chapter, tap <b>Copy search</b>, paste it into Anki's Browse search bar, and type the number of cards Browse shows into the box. The search finds the chapter's AnKing v12 First Aid cards that aren't new (cards you've seen at least once). It only looks at your deck and never changes it. ${S.set.ankiDate?'Last updated '+esc(fmtD(S.set.ankiDate))+'.':''}</p>
-<p class="note">Or skip the typing: on your Mac, open Anki and press <b>Sync from Anki</b> here in Chrome. It reads (never changes) how many cards you've seen in each chapter and whether your finished videos still have suspended cards, and saves that to your account so your phone sees it too. You can also import a progress file from Claude.</p><div class="tools"><button class="btn sm" data-act="ankisync"${dis()}>Sync from Anki</button><label class="btn ghost sm" style="display:inline-flex;align-items:center;cursor:pointer">Import Anki progress file<input type="file" accept=".json,application/json" class="ankifile" hidden></label></div>
+<p class="note">Or skip the typing: on your Mac, open Anki and press <b>Sync from Anki</b> here in Chrome. It reads (never changes) how many cards you've seen in each chapter and whether your finished videos still have suspended cards, and saves that to your account so your phone sees it too.</p><div class="tools"><button class="btn sm" data-act="ankisync"${dis()}>Sync from Anki</button></div>
 <div class="scroll"><table class="stack"><thead><tr><th>Chapter</th><th>Anki search</th><th>Cards seen</th><th class="n">Of v12 cards</th><th class="n">Seen</th></tr></thead><tbody>
 ${mastery().map(x=>`<tr><td>${esc(x.name)}</td><td>${x.tag?copyBtn('"'+x.tag+'" -is:new'):'<span class="muted">no AnKing tags</span>'}</td><td>${x.at?`<input type="number" min="0" id="ak-${x.hi}" data-k="set" data-f="anki-${x.hi}" value="${esc(x.as??'')}" aria-label="Cards seen in ${esc(x.name)}"${dis()}>`:''}</td><td class="n">${x.at||''}</td><td class="n">${x.as!=null&&x.at?Math.round(x.ap*100)+'%':''}</td></tr>`).join('')}
 </tbody></table></div></section>
@@ -574,25 +574,6 @@ ${mastery().map(x=>`<tr><td>${esc(x.name)}</td><td>${x.tag?copyBtn('"'+x.tag+'" 
 document.addEventListener('change',e=>{if(e.target.id==='msort'){msort=e.target.value;render()}});
 
 
-function importAnki(text){
-  let j;try{j=JSON.parse(text)}catch(e){toast('That file could not be read.');return}
-  if(!j||j.format!=='step1-anki-progress'||!j.chapters||!j.videos){toast("That isn't a Step 1 Anki progress file.");return}
-  const st=t=>String(t||'').replace(/^"?tag:/,'').replace(/"$/,'');
-  const ch={};let nc=0,nv=0;
-  IDX.fa.rows.forEach((o,hi)=>{if(o.t!=='h1')return;let k=null;for(let i=hi+1;i<IDX.fa.rows.length&&IDX.fa.rows[i].t!=='h1';i++)if(IDX.fa.rows[i].q){k=st(IDX.fa.rows[i].q).split('::').slice(0,3).join('::');break}
-    const c=k&&j.chapters[k];if(c&&typeof c.seen==='number'){ch[hi]=[c.seen,c.total||o.cards||0];S.set['anki-'+hi]=c.seen;nc++}});
-  const v={};for(const r of RES){v[r]={};for(const o of IDX[r].vids){const x=j.videos[st(o.q)];if(x&&typeof x.total==='number'){v[r][o.row]=[x.total,x.active??x.total];nv++}}}
-  if(!nc&&!nv){toast('Nothing in that file matched your tracker.');return}
-  const date=(String(j.generated||'').match(/^\d{4}-\d{2}-\d{2}/)||[TODAY()])[0];
-  S.anki={date,ch,v};S.set.ankiDate=date;save('anki');save('set');
-  toast(`Imported ${nc} chapters and ${nv} videos from ${fmtD(date)}`);render();
-}
-document.addEventListener('change',e=>{
-  if(!e.target.matches||!e.target.matches('input.ankifile'))return;
-  const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
-  if(!editable){toast('Still loading your saved progress…');return}
-  f.text().then(importAnki).catch(()=>toast('That file could not be read.'));
-});
 
 
 async function ac(action,params){
