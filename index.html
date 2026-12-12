@@ -521,12 +521,13 @@ function mastery(){
     const seen=new Set();let vd=0,vt=0;
     for(const w of D.weak)if(sys.includes(w[0]))for(const[r,lo,hi2]of w[1])for(const o of IDX[r].vids)if(o.row>=lo&&o.row<=hi2&&!seen.has(r+o.row)){seen.add(r+o.row);vt++;if(isDone(r,o.row))vd++}
     let q=0,c=0;for(const b of all)if(sys.includes(b.subj)){q+=+b.q||0;c+=+b.c||0}
+    const tag=(secs.find(o=>o.q)||{q:''}).q.split('::').slice(0,3).join('::'),at=h.cards||0,as=num(S.set['anki-'+hi]),ap=as!=null&&at?Math.min(1,as/at):0;
     const acc=q?c/q:null,qc=q?Math.max(0,Math.min(1,(acc-.45)/.30))*Math.min(1,q/100):0;
-    const vp=vt?vd/vt:0,fs=(fp[0]*20+fp[1]*10+fp[2]*5)/35;
-    const score=Math.round(35*vp+20*fp[0]+10*fp[1]+5*fp[2]+30*qc);
+    const vp=vt?vd/vt:0,fs=(fp[0]*3+fp[1]*1.5+fp[2]*.5)/5;
+    const score=Math.round(35*vp+20*ap+40*qc+5*fs);
     const lvl=score>=75?'Mastered':score>=50?'Solid':score>=25?'Building':score>0?'Started':'Not started';
-    const next=vp<.5&&vt?'Finish the videos ('+vd+' of '+vt+' done)':fp[0]<1?'Read First Aid pass 1 ('+Math.round(fp[0]*100)+'% done)':q<100?'Do more questions ('+q+' so far; aim for 100+)':acc<.7?'Review incorrects; accuracy is '+pct(acc):fp[1]<1?'Start First Aid pass 2':'Keep it fresh with mixed blocks';
-    return{ch,name:h.name.replace(/\s+\(pp\..*$/,''),pages:h.pages||0,pp:(h.name.match(/\(pp\.\s*([^)]+)\)/)||[])[1]||'',vd,vt,vp,fp,fs,q,acc,qc,score,lvl,next};
+    const next=vp<.5&&vt?'Finish the videos ('+vd+' of '+vt+' done)':at&&ap<.5?'Work through the Anki cards ('+(as==null?'count not entered yet':Math.round(ap*100)+'% seen')+')':q<100?'Do more questions ('+q+' so far; aim for 100+)':acc<.7?'Review incorrects; accuracy is '+pct(acc):fp[0]<1?'Read First Aid pass 1 ('+Math.round(fp[0]*100)+'% done)':'Keep it fresh with mixed blocks';
+    return{ch,name:h.name.replace(/\s+\(pp\..*$/,''),pages:h.pages||0,pp:(h.name.match(/\(pp\.\s*([^)]+)\)/)||[])[1]||'',vd,vt,vp,fp,fs,q,acc,qc,score,lvl,next,hi,tag,at,as,ap};
   });
 }
 function ring(v){const r=40,C=2*Math.PI*r,f=Math.max(0,Math.min(100,v))/100;return `<svg class="ring" viewBox="0 0 96 96" role="img" aria-label="Mastery ${v} of 100"><circle cx="48" cy="48" r="${r}" fill="none" stroke="var(--line)" stroke-width="9"/><circle cx="48" cy="48" r="${r}" fill="none" stroke="var(--s1)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(C*f).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 48 48)"${f?'':' visibility="hidden"'}/><text x="48" y="54" text-anchor="middle" font-size="24" fill="var(--ink)">${v}</text></svg>`}
@@ -536,20 +537,26 @@ V.mastery=()=>{
   const cnt=l=>m.filter(x=>x.lvl===l).length;
   if(msort==='low')m=m.slice().sort((a,b)=>a.score-b.score);else if(msort==='high')m=m.slice().sort((a,b)=>b.score-a.score);
   const opt=(v,l)=>`<option value="${v}"${msort===v?' selected':''}>${l}</option>`;
-  return `<section class="card"><div style="display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center">${ring(ov)}<div><h2 style="margin:0 0 4px">Overall mastery: ${ov} / 100</h2><p class="muted" style="margin:0">Across the 16 First Aid 2026 chapters, weighted by page count. ${cnt('Mastered')} mastered · ${cnt('Solid')} solid · ${cnt('Building')} building · ${cnt('Started')+cnt('Not started')} just starting.</p></div></div></section>
+  return `<section class="card"><div style="display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center">${ring(ov)}<div><h2 style="margin:0 0 4px">Overall mastery: ${ov} / 100</h2><p class="muted" style="margin:0">Across the 16 First Aid 2026 chapters, weighted by page count. ${cnt('Mastered')} mastered · ${cnt('Solid')} solid · ${cnt('Building')} building · ${cnt('Started')+cnt('Not started')} just starting.</p><button class="btn ghost sm" style="margin-top:8px" data-act="toanki">Update Anki cards seen</button></div></div></section>
 <section><div class="tools"><label class="muted">Sort <select id="msort" aria-label="Sort topics">${opt('fa','First Aid order')}${opt('low','Weakest first')}${opt('high','Strongest first')}</select></label></div>
 <div class="mgrid">${m.map(x=>`<article class="mcard">${ring(x.score)}<div><h3>${esc(x.name)}</h3><span class="lvl">${x.lvl}</span> <span class="muted" style="font-size:13px">FA pp. ${esc(x.pp)}</span>
-${mbar('Videos',x.vp,x.vt?Math.round(x.vp*100)+'%':'—')}${mbar('First Aid',x.fs,Math.round(x.fs*100)+'%')}${mbar('Questions',x.qc,x.q?Math.round(x.qc*100)+'%':'—')}</div>
+${mbar('Videos',x.vp,x.vt?Math.round(x.vp*100)+'%':'—')}${mbar('Anki',x.ap,x.at?(x.as==null?'—':Math.round(x.ap*100)+'%'):'n/a')}${mbar('Questions',x.qc,x.q?Math.round(x.qc*100)+'%':'—')}</div>
 <div class="mnext"><b style="color:var(--ink)">Next:</b> ${esc(x.next)}${x.q?` · ${x.q} Qs logged at ${pct(x.acc)}`:''}</div></article>`).join('')}</div></section>
+<section class="card" id="anki-counts"><h2>Update Anki cards seen</h2>
+<p class="note">The site can't read your Anki deck, so you enter these counts yourself whenever you like (once a week is plenty). For each chapter, tap <b>Copy search</b>, paste it into Anki's Browse search bar, and type the number of cards Browse shows into the box. The search finds the chapter's AnKing v12 First Aid cards that aren't new (cards you've seen at least once). It only looks at your deck and never changes it. ${S.set.ankiDate?'Last updated '+esc(fmtD(S.set.ankiDate))+'.':''}</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Chapter</th><th>Anki search</th><th>Cards seen</th><th class="n">Of v12 cards</th><th class="n">Seen</th></tr></thead><tbody>
+${mastery().map(x=>`<tr><td>${esc(x.name)}</td><td>${x.tag?copyBtn('"'+x.tag+'" -is:new'):'<span class="muted">no AnKing tags</span>'}</td><td>${x.at?`<input type="number" min="0" id="ak-${x.hi}" data-k="set" data-f="anki-${x.hi}" value="${esc(x.as??'')}" aria-label="Cards seen in ${esc(x.name)}"${dis()}>`:''}</td><td class="n">${x.at||''}</td><td class="n">${x.as!=null&&x.at?Math.round(x.ap*100)+'%':''}</td></tr>`).join('')}
+</tbody></table></div></section>
 <section class="card"><h2>How the score works</h2>
 <p class="note">Each topic is one First Aid 2026 chapter (Rapid Review is left out). It's scored out of 100 from what you've logged in this app:</p>
-<div class="bars" style="max-width:640px">${bar('Videos (35)',35,100,'35 pts')}${bar('First Aid (35)',35,100,'20 + 10 + 5')}${bar('Questions (30)',30,100,'30 pts')}</div>
+<div class="bars" style="max-width:640px">${bar('Questions (40)',40,100,'40 pts')}${bar('Videos (35)',35,100,'35 pts')}${bar('Anki (20)',20,100,'20 pts')}${bar('First Aid (5)',5,100,'5 pts')}</div>
 <ul class="note">
-<li><b>Videos, 35 points:</b> the share of matching Bootcamp, Pathoma and Sketchy videos you've ticked. These are the same mappings the Weak areas tab uses (for example, Microbiology includes all of Sketchy Micro).</li>
-<li><b>First Aid, 35 points:</b> the share of the chapter's sections you've ticked. Pass 1 is worth 20, pass 2 is worth 10, and pass 3 is worth 5.</li>
-<li><b>Questions, 30 points:</b> your combined UWorld and AMBOSS accuracy for the matching subject. 45% or lower scores 0, and 75% or higher scores full marks. It's scaled down until you've done 100 questions in that subject, so a lucky first block can't max it out. Public Health combines Biostatistics and Ethics, and Biochemistry combines Biochemistry and Genetics. Mixed / Random blocks aren't counted toward any topic.</li>
+<li><b>Questions, 40 points:</b> your combined UWorld and AMBOSS accuracy for the matching subject. 45% or lower scores 0, and 75% or higher scores full marks. It's scaled down until you've done 100 questions in that subject, so one lucky block can't max it out. Public Health combines Biostatistics and Ethics, and Biochemistry combines Biochemistry and Genetics. Mixed / Random blocks don't count toward any topic.</li>
+<li><b>Videos, 35 points:</b> the share of matching Bootcamp, Pathoma and Sketchy videos you've ticked. These use the same mappings as the Weak areas tab (for example, Microbiology includes all of Sketchy Micro).</li>
+<li><b>Anki, 20 points:</b> the cards seen that you entered above, divided by the chapter's AnKing v12 First Aid card count. A chapter scores 0 here until you enter a count.</li>
+<li><b>First Aid, 5 points:</b> the share of the chapter's sections you've ticked. Pass 1 is worth 3, pass 2 is worth 1.5, and pass 3 is worth 0.5. It isn't drawn on the cards.</li>
 <li><b>Levels:</b> Started is 1 to 24, Building is 25 to 49, Solid is 50 to 74, and Mastered is 75 or higher.</li>
-<li>Practice tests don't report scores by topic, so they don't count here. Their scores are on the Practice tests tab.</li></ul></section>`;
+<li>Practice tests don't report scores by topic, so they don't count here.</li></ul></section>`;
 };
 document.addEventListener('change',e=>{if(e.target.id==='msort'){msort=e.target.value;render()}});
 
@@ -619,7 +626,7 @@ function onChange(e){
   else if(k==='vu'){setV(r,row,{u:el.checked?1:null});toast('Flag cleared')}
   else if(k==='fa'){const a=(S.fa[row]||[0,0,0]).slice();a[+el.dataset.p]=el.checked?1:0;S.fa[row]=a;save('fa')}
   else if(k==='day'){const d=el.dataset.d,f=el.dataset.f,o={...(S.day[d]||{})};o[f]=el.type==='checkbox'?(el.checked?1:0):el.type==='number'?num(el.value):el.value;for(const x in o)if(o[x]==null||o[x]===''||o[x]===0)delete o[x];if(Object.keys(o).length)S.day[d]=o;else delete S.day[d];save('day-'+d)}
-  else if(k==='set'){const f=el.dataset.f;S.set[f]=el.type==='number'?num(el.value):el.value;if(S.set[f]==null||S.set[f]==='')delete S.set[f];save('set')}
+  else if(k==='set'){const f=el.dataset.f;S.set[f]=el.type==='number'?num(el.value):el.value;if(f.startsWith('anki-'))S.set.ankiDate=TODAY();if(S.set[f]==null||S.set[f]==='')delete S.set[f];save('set')}
   else if(k==='test'){const n=el.dataset.i,f=el.dataset.f,o={...(S.test[n]||{})};o[f]=el.type==='checkbox'?(el.checked?1:0):el.type==='number'?num(el.value):el.value;if(f==='taken'&&el.checked&&!o.dt)o.dt=TODAY();for(const x in o)if(o[x]==null||o[x]===''||o[x]===0)delete o[x];if(Object.keys(o).length)S.test[n]=o;else delete S.test[n];save('test-'+n)}
   else if(k==='rev'){const b=S.blk[row];if(b){S.blk[row]={...b,rev:el.checked?1:0};save('blk-'+row)}}
   render();
@@ -645,6 +652,7 @@ document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act]');if(!b||b.tagName==='INPUT')return;const a=b.dataset.act;
   if(a==='copy'){try{await navigator.clipboard.writeText(b.dataset.q);toast('Copied. Paste it into Anki\'s Browse search.')}catch(err){$('#bk')?($('#bk').value=b.dataset.q):0;toast('Copy was blocked. '+($('#bk')?'The search is in the Backup box below.':'Select the text and copy it yourself.'))}}
   else if(a==='signout'){await sb.auth.signOut();toast('Signed out')}
+  else if(a==='toanki'){document.getElementById('anki-counts')?.scrollIntoView({block:'start'})}
   else if(a==='jump'){const r=document.getElementById('row-'+TODAY());if(r)r.scrollIntoView({block:'center'});else toast('Today is outside the plan dates.')}
   else if(a==='expand'){for(const g of IDX[b.dataset.r].secs)open.add(b.dataset.r+g.row);render()}
   else if(a==='collapse'){for(const g of IDX[b.dataset.r].secs)open.delete(b.dataset.r+g.row);render()}
