@@ -2,7 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1f4b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Step 1">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Step 1 study tracker</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;800&family=Red+Hat+Text:wght@400;500;600&display=swap">
@@ -20,7 +29,7 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--mag);outline-offset:2px}
-.top{background:var(--navy);color:#fff;padding:20px 16px 0}
+.top{background:var(--navy);color:#fff;padding:calc(20px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 0 calc(16px + env(safe-area-inset-left))}
 .wrap{max-width:1240px;margin:0 auto}
 .top .wrap{display:grid;gap:6px}
 .brand{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 20px}
@@ -31,7 +40,7 @@ nav{display:flex;gap:4px;overflow-x:auto;margin-top:10px;scrollbar-width:none}
 nav a{flex:none;color:#d6ddf2;text-decoration:none;padding:10px 14px;border-radius:10px 10px 0 0;font-weight:600;font-size:15px}
 nav a:hover{color:#fff;background:#ffffff14}
 nav a[aria-current]{background:var(--bg);color:var(--ink)}
-main{max-width:1240px;margin:0 auto;padding:22px 16px 60px;display:grid;gap:22px}
+main{max-width:1240px;margin:0 auto;padding:22px calc(16px + env(safe-area-inset-right)) calc(60px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));display:grid;gap:22px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
 .card h2{font-size:22px;margin-bottom:10px}
 .card h3{font-size:17px;margin:14px 0 6px}
@@ -218,7 +227,7 @@ async function write(key,again){
 function saveAll(){for(const k of docKeys())save(k)}
 
 const CFG=window.STEP1_CONFIG||{};
-let sb=null,user=null;
+let sb=null,user=null,otpEmail='';
 function loadLocal(){S=blank();try{const j=localStorage.getItem(LS);if(j){const o=JSON.parse(j);S={...blank(),...o}}}catch(e){}}
 function localHasData(){try{const o=JSON.parse(localStorage.getItem(LS)||'null');return !!o&&(Object.values(o.v||{}).some(x=>Object.keys(x).length)||Object.keys(o.blk||{}).length||Object.keys(o.day||{}).length||Object.keys(o.fa||{}).length||Object.keys(o.test||{}).length)}catch(e){return false}}
 function goLocal(msg){user=null;mode='local';editable=true;loadLocal();status(msg);render()}
@@ -254,7 +263,12 @@ document.addEventListener('visibilitychange',async()=>{
 });
 async function signIn(email){
   const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname}});
-  toast(error?'Sign-in failed: '+error.message:'Check your email for the sign-in link.');
+  if(error){toast('Sign-in failed: '+error.message);return}
+  otpEmail=email;toast('Check your email for the sign-in link or code.');render();
+}
+async function verifyCode(code){
+  const {error}=await sb.auth.verifyOtp({email:otpEmail,token:code,type:'email'});
+  if(error)toast('That code didn\'t work: '+error.message);else{otpEmail='';toast('Signed in')}
 }
 function busy(){const a=document.activeElement;return a&&a.matches&&a.matches('main input[type=text],main input[type=number],main textarea')}
 
@@ -329,7 +343,7 @@ ${fl.map(x=>`<tr><td>${esc(x.o.name)}</td><td>${esc(D.res[x.r].name)}</td><td cl
 </tbody></table></div>`:`<p class="muted">Nothing to unsuspend. When you tick a video whose cards weren't all active on Nov 30, it shows up here.</p>`}
 </section>
 <section class="card"><h2>Account &amp; sync</h2>
-${!sb?`<p class="note">Sync isn't set up yet, so progress is saved in this browser only. See the README for the Supabase setup.</p>`:user?`<p class="note">Signed in as <b>${esc(user.email||'')}</b>. Your progress syncs across every device where you sign in.</p><button class="btn ghost" data-act="signout">Sign out</button>`:`<p class="note">Sign in with your email to sync your progress across your phone and laptop. You'll get a one-time sign-in link (no password).</p><form class="tools" id="signin"><input type="text" inputmode="email" autocomplete="email" name="email" placeholder="you@example.com" aria-label="Email" required><button class="btn">Email me a sign-in link</button></form>`}
+${!sb?`<p class="note">Sync isn't set up yet, so progress is saved in this browser only. See the README for the Supabase setup.</p>`:user?`<p class="note">Signed in as <b>${esc(user.email||'')}</b>. Your progress syncs across every device where you sign in.</p><button class="btn ghost" data-act="signout">Sign out</button>`:`<p class="note">Sign in with your email to sync your progress across your phone and laptop. You'll get a one-time sign-in link (no password).</p><form class="tools" id="signin"><input type="text" inputmode="email" autocomplete="email" name="email" placeholder="you@example.com" aria-label="Email" value="${esc(otpEmail)}" required><button class="btn">${otpEmail?'Send again':'Email me a sign-in link'}</button></form>${otpEmail?`<p class="note">Check your email. Tap the link, or, if you're using the app from your home screen, type the code from the email here:</p><form class="tools" id="otp"><input type="text" inputmode="numeric" autocomplete="one-time-code" name="code" placeholder="Code" aria-label="Sign-in code" style="max-width:12em" required><button class="btn">Sign in</button></form>`:''}`}
 </section>
 <section class="card"><h2>Backup</h2>
 <p class="note">Your progress saves automatically. If you want an extra copy, export it here; you can paste it back in later.</p>
@@ -560,6 +574,7 @@ document.addEventListener('toggle',e=>{const d=e.target;if(!d.matches||!d.matche
 document.addEventListener('submit',e=>{
   const f=e.target;
   if(f.id==='signin'){e.preventDefault();const em=new FormData(f).get('email').trim();if(em)signIn(em);return}
+  if(f.id==='otp'){e.preventDefault();const c=new FormData(f).get('code').replace(/\s/g,'');if(c)verifyCode(c);return}
   if(!f.matches('form.blk'))return;e.preventDefault();
   if(!editable){toast('Still loading your saved progress…');return}
   const fd=new FormData(f),q=num(fd.get('q')),c=num(fd.get('c'));
@@ -590,6 +605,7 @@ document.addEventListener('click',async e=>{
 addEventListener('hashchange',()=>{filt={q:'',hide:false,flag:false};editBlk=null;render();scrollTo(0,0)});
 
 /* ---------- boot ---------- */
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 fetch('data.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{D=j;index();render();connect()}).catch(()=>{$('#app').innerHTML='<p class="banner">The study plan data could not load. Reload the page to try again.</p>'});
 }
 </script>
