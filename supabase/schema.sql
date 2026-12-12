@@ -16,3 +16,9 @@ create policy "Read own docs"   on public.docs for select to authenticated using
 create policy "Insert own docs" on public.docs for insert to authenticated with check ((select auth.uid()) = user_id);
 create policy "Update own docs" on public.docs for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 create policy "Delete own docs" on public.docs for delete to authenticated using ((select auth.uid()) = user_id);
+
+-- Newer Supabase projects don't give signed-in users access to new tables by default.
+-- Without this you'll see "permission denied for table docs". RLS above still limits
+-- each person to their own rows.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on table public.docs to authenticated;
