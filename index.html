@@ -44,7 +44,9 @@ button{cursor:pointer}
 .ankibar .stale{color:#ffd0e1}
 .status{font-size:13px;color:#c7d0ea;padding-left:58px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .status:empty{display:none}
-.shell{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start}
+.shell{display:flex;align-items:flex-start}
+.shell>main{flex:1 1 0;min-width:0}
+.side{flex:none}
 .side{position:sticky;top:var(--hh,64px);height:calc(100dvh - var(--hh,64px));width:232px;overflow-y:auto;background:var(--panel);border-right:1px solid var(--line);padding:14px 10px calc(20px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));display:none;flex-direction:column;gap:14px}
 .nav-open .side{display:flex}
 .side h4{font:600 12px/1 "Red Hat Text",system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--sub);margin:12px 10px 6px}
@@ -60,7 +62,7 @@ button{cursor:pointer}
  .nav-open .scrim{display:block;position:fixed;inset:0;z-index:25;background:#0008}
  .shell{display:block}
 }
-main{max-width:1240px;width:100%;margin:0 auto;padding:22px calc(16px + env(safe-area-inset-right)) calc(60px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));display:grid;gap:22px}
+main{max-width:1480px;width:100%;margin:0 auto;padding:22px calc(16px + env(safe-area-inset-right)) calc(60px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));display:grid;gap:22px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
 .card h2{font-size:22px;margin-bottom:10px}
 .card h3{font-size:17px;margin:14px 0 6px}
@@ -175,6 +177,16 @@ table.vt td:nth-child(3)::after{content:none}
  table.stack.plan td:nth-child(14) input{width:100%!important}
  table.stack.plan input[type=number]{width:4.2em;min-height:36px}
  table.stack.plan td:empty{display:none}
+ table.fat,table.fat tbody{display:block}
+ table.fat thead{display:none}
+ table.fat tr{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:4px 0}
+ table.fat td{border:0;padding:0}
+ table.fat td:nth-child(2){flex:1 1 0}
+ table.fat tr.h2row td:not(:first-child){display:none}
+ table.fat td:nth-child(3),table.fat td:nth-child(4){display:none}
+ table.fat tr.h2row{padding:8px}
+ table.fat tr.h2row td{background:none}
+ table.fat .btn.sm{padding:4px 8px;font-size:13px}
  details.sec>summary{grid-template-columns:1fr;gap:2px}
 }
 @media(prefers-reduced-motion:no-preference){.fill{transition:width .3s}}
@@ -256,7 +268,8 @@ function doneByDate(){const m={};for(const r of RES)for(const o of IDX[r].vids){
 function blocks(bank){return Object.entries(S.blk).filter(([,b])=>b.bank===bank).map(([id,b])=>({id,...b})).sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.ts||0)-(b.ts||0))}
 function qbByDate(){const m={};for(const b of Object.values(S.blk)){if(!b.date)continue;const x=m[b.date]||(m[b.date]={uq:0,uc:0,aq:0,ac:0});if(b.bank==='uworld'){x.uq+=+b.q||0;x.uc+=+b.c||0}else{x.aq+=+b.q||0;x.ac+=+b.c||0}}return m}
 function qbStats(bank){const bl=blocks(bank);let q=0,c=0,rv=0;for(const b of bl){q+=+b.q||0;c+=+b.c||0;if(b.rev)rv++}const total=num(S.set[bank+'Total']);return{bl,q,c,rv,total,p:q?c/q:null}}
-function faStats(p){const v=IDX.fa.rows.filter(o=>o.t==='v');let d=0,pg=0,pt=0;for(const o of v){pt+=o.pages||0;if((S.fa[o.row]||[])[p]){d++;pg+=o.pages||0}}return{d,t:v.length,pg,pt}}
+function faDone(row){return (S.fa[row]||[]).some(Boolean)}
+function faStats(){const v=IDX.fa.rows.filter(o=>o.t==='v');let d=0,pg=0,pt=0;for(const o of v){pt+=o.pages||0;if(faDone(o.row)){d++;pg+=o.pages||0}}return{d,t:v.length,pg,pt}}
 function flagged(){const out=[];for(const r of RES)for(const o of IDX[r].vids){const n=stillSusp(r,o);if(n)out.push({r,o,n})}return out}
 
 /* ---------- persistence ---------- */
@@ -385,7 +398,7 @@ V.today=()=>{
   const dbd=doneByDate();let doneV=0,last7=0;const lo=addDays(t,-7);for(const k in dbd){if(k>=D.plan[0][0]&&k<=EXAM)doneV+=dbd[k];if(k>lo&&k<=t)last7+=dbd[k]}
   const qAll=qbStats('uworld').q+qbStats('amboss').q,diff=doneV-cumV,fl=flagged(),cardsF=fl.reduce((s,x)=>s+x.n,0);
   const res=RES.map(r=>{const s=resStats(r);return bar(D.res[r].name,s.done,s.tot)}).join('');
-  const fa=[0,1,2].map(i=>{const s=faStats(i);return bar('First Aid pass '+(i+1),s.d,s.t)}).join('');
+  const fa=(s=>bar('First Aid',s.d,s.t))(faStats());
   const qb=['uworld','amboss'].map(b=>{const s=qbStats(b),n=b==='uworld'?'UWorld':'AMBOSS';return s.total?bar(n+' questions',s.q,s.total,s.q+' / '+s.total+' · avg '+pct(s.p),1):`<div class="bar"><span>${n} questions</span><span class="muted">${s.q} done · avg ${pct(s.p)} · <a href="#${b}">enter bank total</a></span><span></span></div>`}).join('');
   const nextTest=D.tests.filter(x=>{const st=S.test[x[0]]||{};return !st.taken&&(st.planned||x[4])&&(st.planned||x[4])>=t}).sort((a,b)=>((S.test[a[0]]||{}).planned||a[4]).localeCompare((S.test[b[0]]||{}).planned||b[4]))[0];
   return `
@@ -486,16 +499,15 @@ ${secs||'<p class="muted">No videos match.</p>'}</section>`;
 for(const r of RES)V[r]=()=>resView(r);
 
 V['first-aid']=()=>{
-  const st=[0,1,2].map(faStats);let h='';
+  const st=faStats();let h='';
   for(const o of IDX.fa.rows){
-    if(o.t==='h1'){h+=`<tr class="h2row"><td colspan="3">${esc(o.name)}</td><td class="n">${o.pages??''}</td><td class="n">${o.cards??''}</td><td></td></tr>`;continue}
-    const s=S.fa[o.row]||[];
-    h+=`<tr><td>${esc(o.name)}</td><td colspan="2" style="white-space:nowrap">${[0,1,2].map(p=>`<label class="ck"><input type="checkbox" id="fa-${o.row}-${p}" data-k="fa" data-i="${o.row}" data-p="${p}"${s[p]?' checked':''} aria-label="Pass ${p+1}"${dis()}>&nbsp;${p+1}</label>`).join('')}</td><td class="n">${o.pages??''}</td><td class="n">${o.cards??''}</td><td>${o.q?copyBtn('"'+o.q+'"'):''}</td></tr>`;
+    if(o.t==='h1'){h+=`<tr class="h2row"><td colspan="2">${esc(o.name)}</td><td class="n">${o.pages??''}</td><td class="n">${o.cards??''}</td><td></td></tr>`;continue}
+    h+=`<tr><td><label class="ck"><input type="checkbox" id="fa-${o.row}" data-k="fa" data-i="${o.row}"${faDone(o.row)?' checked':''} aria-label="Complete: ${esc(o.name)}"${dis()}></label></td><td>${esc(o.name)}</td><td class="n">${o.pages??''}</td><td class="n">${o.cards??''}</td><td>${o.q?copyBtn('"'+o.q+'"'):''}</td></tr>`;
   }
   return `<section class="card"><h2>First Aid 2026</h2>
-<div class="figs">${st.map((s,i)=>`<div class="fig${i===0?' hot':''}"><b>${pct(s.t?s.d/s.t:0)}</b><span>pass ${i+1} · ${s.d}/${s.t} sections · ${s.pg}/${s.pt} pp</span></div>`).join('')}</div>
-<p class="note">Tick pass 1, 2 or 3 as you finish each section.</p>
-<div class="scroll"><table class="stack"><thead><tr><th>Section</th><th colspan="2">Passes</th><th class="n">Pages</th><th class="n">v12 cards</th><th>Anki search</th></tr></thead><tbody>${h}</tbody></table></div></section>`;
+<div class="figs"><div class="fig hot"><b>${pct(st.t?st.d/st.t:0)}</b><span>complete</span></div><div class="fig"><b>${st.d} / ${st.t}</b><span>sections</span></div><div class="fig"><b>${st.pg} / ${st.pt}</b><span>pages</span></div></div>
+<p class="note">Tick a section when you've finished it.</p>
+<div class="scroll"><table class="fat"><thead><tr><th>Done</th><th>Section</th><th class="n">Pages</th><th class="n">v12 cards</th><th>Anki search</th></tr></thead><tbody>${h}</tbody></table></div></section>`;
 };
 
 function qbView(bank){
@@ -556,7 +568,7 @@ function weakRows(){
     const agg=bl=>{let q=0,c=0;for(const b of bl)if(b.subj===name){q+=+b.q||0;c+=+b.c||0}return{q,c}};
     const u=agg(uw),a=agg(am);let vd=0,vt=0;
     for(const[r,lo,hi]of ranges)for(const o of IDX[r].vids)if(o.row>=lo&&o.row<=hi){vt++;if(isDone(r,o.row))vd++}
-    let fd=0,ft=0;for(const o of IDX.fa.rows)if(o.t==='v'&&o.row>=fr[0]&&o.row<=fr[1]){ft++;if((S.fa[o.row]||[])[0])fd++}
+    let fd=0,ft=0;for(const o of IDX.fa.rows)if(o.t==='v'&&o.row>=fr[0]&&o.row<=fr[1]){ft++;if(faDone(o.row))fd++}
     const tq=u.q+a.q,vp=vt?vd/vt:0,p=tq?(u.c+a.c)/tq:null;
     const act=tq<20?'Not enough Qs yet':p>=.7?'On track':vp<.5?'Watch the content first':'Content done: drill Qs + review incorrects';
     return{name,u,a,vp,fp:ft?fd/ft:0,act,p};
@@ -565,7 +577,7 @@ function weakRows(){
 V.weak=()=>{
   const w=weakRows();
   return `<section class="card"><h2>Weak areas</h2>
-<div class="scroll"><table class="stack"><thead><tr><th>System</th><th class="n">UWorld Qs</th><th class="n">UWorld %</th><th class="n">AMBOSS Qs</th><th class="n">AMBOSS %</th><th class="n">Videos finished</th><th class="n">FA pass 1</th><th>What to do next</th></tr></thead><tbody>
+<div class="scroll"><table class="stack"><thead><tr><th>System</th><th class="n">UWorld Qs</th><th class="n">UWorld %</th><th class="n">AMBOSS Qs</th><th class="n">AMBOSS %</th><th class="n">Videos finished</th><th class="n">First Aid</th><th>What to do next</th></tr></thead><tbody>
 ${w.map(x=>`<tr><td><b>${esc(x.name)}</b></td><td class="n">${x.u.q}</td><td class="n">${x.u.q?pct(x.u.c/x.u.q):'—'}</td><td class="n">${x.a.q}</td><td class="n">${x.a.q?pct(x.a.c/x.a.q):'—'}</td><td class="n">${pct(x.vp)}</td><td class="n">${pct(x.fp)}</td><td>${x.act==='Not enough Qs yet'||x.act==='On track'?esc(x.act):`<span class="flag">${esc(x.act)}</span>`}</td></tr>`).join('')}
 </tbody></table></div></section>`;
 };
@@ -589,16 +601,16 @@ function mastery(){
   return MAP.map(([ch,sys])=>{
     const hi=fa.findIndex(o=>o.t==='h1'&&o.name.startsWith(ch));const h=fa[hi];
     const secs=[];for(let i=hi+1;i<fa.length&&fa[i].t!=='h1';i++)if(fa[i].t==='v')secs.push(fa[i]);
-    const fp=[0,1,2].map(p=>secs.length?secs.filter(o=>(S.fa[o.row]||[])[p]).length/secs.length:0);
+    const fp=secs.length?secs.filter(o=>faDone(o.row)).length/secs.length:0;
     const seen=new Set();let vd=0,vt=0;
     for(const w of D.weak)if(sys.includes(w[0]))for(const[r,lo,hi2]of w[1])for(const o of IDX[r].vids)if(o.row>=lo&&o.row<=hi2&&!seen.has(r+o.row)){seen.add(r+o.row);vt++;if(isDone(r,o.row))vd++}
     let q=0,c=0;for(const b of all)if(sys.includes(b.subj)){q+=+b.q||0;c+=+b.c||0}
     const tag=(secs.find(o=>o.q)||{q:''}).q.split('::').slice(0,3).join('::'),at=(S.anki&&S.anki.ch&&S.anki.ch[hi]&&S.anki.ch[hi][1])||h.cards||0,as=num(S.set['anki-'+hi]),ap=as!=null&&at?Math.min(1,as/at):0;
     const acc=q?c/q:null,qc=q?Math.max(0,Math.min(1,(acc-.45)/.30))*Math.min(1,q/100):0;
-    const vp=vt?vd/vt:0,fs=(fp[0]*3+fp[1]*1.5+fp[2]*.5)/5;
+    const vp=vt?vd/vt:0,fs=fp;
     const score=Math.round(35*vp+20*ap+40*qc+5*fs);
     const lvl=score>=75?'Mastered':score>=50?'Solid':score>=25?'Building':score>0?'Started':'Not started';
-    const next=vp<.5&&vt?'Finish the videos ('+vd+' of '+vt+' done)':at&&ap<.5?'Work through the Anki cards ('+(as==null?'count not entered yet':Math.round(ap*100)+'% seen')+')':q<100?'Do more questions ('+q+' so far; aim for 100+)':acc<.7?'Review incorrects; accuracy is '+pct(acc):fp[0]<1?'Read First Aid pass 1 ('+Math.round(fp[0]*100)+'% done)':'Keep it fresh with mixed blocks';
+    const next=vp<.5&&vt?'Finish the videos ('+vd+' of '+vt+' done)':at&&ap<.5?'Work through the Anki cards ('+(as==null?'count not entered yet':Math.round(ap*100)+'% seen')+')':q<100?'Do more questions ('+q+' so far; aim for 100+)':acc<.7?'Review incorrects; accuracy is '+pct(acc):fp<1?'Finish the First Aid chapter ('+Math.round(fp*100)+'% done)':'Keep it fresh with mixed blocks';
     return{ch,name:h.name.replace(/\s+\(pp\..*$/,''),pages:h.pages||0,pp:(h.name.match(/\(pp\.\s*([^)]+)\)/)||[])[1]||'',vd,vt,vp,fp,fs,q,acc,qc,score,lvl,next,hi,tag,at,as,ap};
   });
 }
@@ -625,7 +637,7 @@ ${mastery().map(x=>`<tr><td>${esc(x.name)}</td><td>${x.tag?copyBtn('"'+x.tag+'" 
 <li><b>Questions, 40 points:</b> your combined UWorld and AMBOSS accuracy for the matching subject. 45% or lower scores 0, and 75% or higher scores full marks. It's scaled down until you've done 100 questions in that subject, so one lucky block can't max it out. Public Health combines Biostatistics and Ethics, and Biochemistry combines Biochemistry and Genetics. Mixed / Random blocks don't count toward any topic.</li>
 <li><b>Videos, 35 points:</b> the share of matching Bootcamp, Pathoma and Sketchy videos you've ticked. These use the same mappings as the Weak areas tab (for example, Microbiology includes all of Sketchy Micro).</li>
 <li><b>Anki, 20 points:</b> the cards seen that you entered above, divided by the chapter's AnKing v12 First Aid card count. A chapter scores 0 here until you enter a count.</li>
-<li><b>First Aid, 5 points:</b> the share of the chapter's sections you've ticked. Pass 1 is worth 3, pass 2 is worth 1.5, and pass 3 is worth 0.5. It isn't drawn on the cards.</li>
+<li><b>First Aid, 5 points:</b> the share of the chapter's First Aid sections you've ticked complete. It isn't drawn on the cards.</li>
 <li><b>Levels:</b> Started is 1 to 24, Building is 25 to 49, Solid is 50 to 74, and Mastered is 75 or higher.</li>
 <li>Practice tests don't report scores by topic, so they don't count here.</li></ul></details>`;
 };
@@ -732,7 +744,7 @@ function onChange(e){
   else if(k==='vdt')setV(r,row,{dt:el.value||null});
   else if(k==='vlen')setV(r,row,{len:num(el.value)});
   else if(k==='vu'){setV(r,row,{u:el.checked?1:null});toast('Flag cleared')}
-  else if(k==='fa'){const a=(S.fa[row]||[0,0,0]).slice();a[+el.dataset.p]=el.checked?1:0;S.fa[row]=a;save('fa')}
+  else if(k==='fa'){S.fa[row]=el.checked?[1,0,0]:[0,0,0];save('fa')}
   else if(k==='day'){const d=el.dataset.d,f=el.dataset.f,o={...(S.day[d]||{})};o[f]=el.type==='checkbox'?(el.checked?1:0):el.type==='number'?num(el.value):el.value;for(const x in o)if(o[x]==null||o[x]===''||o[x]===0)delete o[x];if(Object.keys(o).length)S.day[d]=o;else delete S.day[d];save('day-'+d)}
   else if(k==='set'){const f=el.dataset.f;S.set[f]=el.type==='number'?num(el.value):el.value;if(f.startsWith('anki-'))S.set.ankiDate=TODAY();if(S.set[f]==null||S.set[f]==='')delete S.set[f];save('set')}
   else if(k==='test'){const n=el.dataset.i,f=el.dataset.f,o={...(S.test[n]||{})};o[f]=el.type==='checkbox'?(el.checked?1:0):el.type==='number'?num(el.value):el.value;if(f==='taken'&&el.checked&&!o.dt)o.dt=TODAY();for(const x in o)if(o[x]==null||o[x]===''||o[x]===0)delete o[x];if(Object.keys(o).length)S.test[n]=o;else delete S.test[n];save('test-'+n)}
