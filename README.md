@@ -1,0 +1,38 @@
+# Step 1 study tracker
+
+A web app version of my USMLE Step 1 study tracker: Sketchy Micro, Sketchy Pharm, Pathoma, Bootcamp and First Aid checklists with AnKing v12 card counts, UWorld and AMBOSS block logs, a day-by-day plan to the Apr 3, 2027 exam, practice tests, weak areas and charts.
+
+It's a static site (plain HTML and JavaScript, no build step), hosted on GitHub Pages. Progress syncs across devices through Supabase. Without Supabase it still works and saves in the browser.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `index.html` | The whole app |
+| `data.json` | Video lists, card counts, First Aid sections, the daily plan and practice tests, extracted from `Step 1 Study Tracker.xlsx` |
+| `config.js` | Your Supabase URL and publishable key |
+| `supabase/schema.sql` | The database table and its privacy rules |
+| `vendor/supabase.js` | supabase-js 2.119.2 (MIT), bundled so the app needs no CDN |
+| `tools/extract.py` | Rebuilds `data.json` from the spreadsheet |
+
+## Set up sync (about 10 minutes, once)
+
+1. Make a free account at supabase.com and create a new project (any name and region; save the database password somewhere).
+2. In the project, open **SQL Editor**, paste all of `supabase/schema.sql`, and click **Run**.
+3. Open **Authentication > URL Configuration**. Set **Site URL** to your GitHub Pages address, e.g. `https://YOUR-USERNAME.github.io/step1-tracker/`, and add the same address under **Redirect URLs**.
+4. Open **Project Settings > API** (or the **Connect** button) and copy the **Project URL** and the **publishable** key (older projects call it the `anon` `public` key). Never use the `service_role` / secret key here.
+5. Put both into `config.js` and commit.
+6. Open the site, go to **Today > Account & sync**, enter your email, and click the link Supabase emails you. Do this on each device.
+7. Optional, after you've signed in once: in **Authentication > Sign In / Providers**, turn off **Allow new users to sign up** so nobody else can make an account on your project.
+
+Free Supabase projects pause after a week with no activity; opening the dashboard and clicking **Restore** wakes them up, and no data is lost.
+
+## Turn on GitHub Pages
+
+Repo **Settings > Pages > Build and deployment**: Source **Deploy from a branch**, branch **main**, folder **/ (root)**, then Save. The site appears at `https://YOUR-USERNAME.github.io/step1-tracker/` within a minute or two.
+
+## Notes
+
+- Anki cards are only ever **flagged**. The app never touches your deck: finished videos whose cards weren't all active on Nov 30, 2026 show up under Today > Anki with a search to paste into Anki's Browse window.
+- Video ids are the spreadsheet's row numbers. If you rebuild `data.json`, keep the rows in the same order, or saved ticks will land on the wrong videos.
+- Rebuild `data.json`: `python3 tools/extract.py "Step 1 Study Tracker.xlsx" data.json` (needs `openpyxl`).
