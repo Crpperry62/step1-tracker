@@ -326,7 +326,7 @@ async function write(key,again){
 function saveAll(){for(const k of docKeys())save(k)}
 
 const CFG=window.STEP1_CONFIG||{};
-let sb=null,user=null,otpEmail='';
+let sb=null,user=null,otpEmail='',loadErr='';
 function loadLocal(){S=blank();try{const j=localStorage.getItem(LS);if(j){const o=JSON.parse(j);S={...blank(),...o}}}catch(e){}}
 function localHasData(){try{const o=JSON.parse(localStorage.getItem(LS)||'null');return !!o&&(Object.values(o.v||{}).some(x=>Object.keys(x).length)||Object.keys(o.blk||{}).length||Object.keys(o.day||{}).length||Object.keys(o.fa||{}).length||Object.keys(o.test||{}).length)}catch(e){return false}}
 function goLocal(msg){user=null;mode='local';editable=true;loadLocal();status(msg);render()}
@@ -343,15 +343,18 @@ async function onSession(session){
   if(user&&user.id===session.user.id)return;
   user=session.user;mode='loading';editable=false;status('Loading your saved progress…');render();
   const t=setTimeout(()=>{if(mode==='loading')status("Can't reach your saved progress yet. Check your connection.")},10000);
-  const r=await loadRemote();clearTimeout(t);
-  if(!r)return;
+  let r=null;
+  for(let i=0;i<4&&!r;i++){if(i)await new Promise(f=>setTimeout(f,2000*i));try{r=await loadRemote()}catch(e){loadErr=e.message||String(e)}if(!r){render()}}
+  clearTimeout(t);
+  if(!r){status("Couldn't load your saved progress"+(loadErr?' ('+loadErr+')':'')+'.');render();return}
+  loadErr='';
   mode='db';editable=true;
   if(!r.length&&localHasData()){loadLocal();saveAll();toast('Uploaded the progress saved in this browser')}
   status('Synced to '+(user.email||'your account')+'.');render();
 }
 async function loadRemote(){
   const {data,error}=await sb.from('docs').select('key,body');
-  if(error){status('Could not load your saved progress ('+error.message+'). Reload to try again.');return null}
+  if(error){loadErr=error.message;return null}
   const next=blank();const keep=S;S=next;for(const d of data)docApply(d.key,d.body);
   if(mode==='db'&&!idle()){S=keep;return null}
   return data;
@@ -383,7 +386,7 @@ function render(){
   const ad=S.anki&&S.anki.src==='ankiconnect'?S.anki.date:S.set.ankiDate,age=ad?Math.round((pd(TODAY())-pd(ad))/864e5):null,stale=age==null||age>=7;
   $('#ankibar').innerHTML=`<button data-act="ankisync"${editable&&!syncing?'':' disabled'}>${stale?'<span class="dot" aria-hidden="true"></span>':''}${syncing?'Syncing…':'Sync from Anki'}</button><span class="${stale?'stale':''}">${age==null?'Not synced yet':age===0?'Anki synced today':age===1?'Anki synced yesterday':'Anki synced '+age+' days ago'}${stale&&age!=null?' · time to sync':''}</span>`;
   $('#sidefoot').innerHTML=`<span>${stale?'<span class="dot" aria-hidden="true"></span> ':''}${age==null?'Anki not synced yet':age===0?'Anki synced today':age===1?'Anki synced yesterday':'Anki synced '+age+' days ago'}</span><button class="btn ghost sm" data-act="ankisync"${editable&&!syncing?'':' disabled'}>${syncing?'Syncing…':'Sync from Anki'}</button>`;
-  $('#app').innerHTML=(V[v]||V.today)();
+  $('#app').innerHTML=(editable?'':`<p class="banner">${mode==='loading'&&!loadErr?'Loading your saved progress… Boxes unlock as soon as it loads.':'Couldn\'t load your saved progress'+(loadErr?': '+esc(loadErr):'')+'. Your boxes are locked so nothing gets overwritten.'} <button class="btn sm" data-act="retry">Try again</button></p>`)+(V[v]||V.today)();
   if(v==='charts')drawCharts();
   if(fid){const e=document.getElementById(fid);if(e)e.focus({preventScroll:true})}
   scrollTo(0,y);
@@ -773,6 +776,7 @@ document.addEventListener('submit',e=>{
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act]');if(!b||b.tagName==='INPUT')return;const a=b.dataset.act;
   if(a==='copy'){try{await navigator.clipboard.writeText(b.dataset.q);toast('Copied. Paste it into Anki\'s Browse search.')}catch(err){$('#bk')?($('#bk').value=b.dataset.q):0;toast('Copy was blocked. '+($('#bk')?'The search is in the Backup box below.':'Select the text and copy it yourself.'))}}
+  else if(a==='retry'){location.reload()}
   else if(a==='signout'){await sb.auth.signOut();toast('Signed out')}
   else if(a==='toanki'){document.getElementById('anki-counts')?.scrollIntoView({block:'start'})}
   else if(a==='ankisync'){syncAnki()}
@@ -790,15 +794,16 @@ document.addEventListener('click',async e=>{
     const old=docKeys();S={...blank(),...o};for(const r of RES)S.v[r]=S.v[r]||{};const nk=docKeys();for(const k of new Set([...old,...nk]))save(k);toast('Backup restored');render();
   }
 });
-const wide=matchMedia('(min-width:900px)');
+const wide=matchMedia('(min-width:900px)');try{
 function setNav(o,keep){document.body.classList.toggle('nav-open',o);$('#menu').setAttribute('aria-expanded',o);if(keep&&wide.matches)try{localStorage.setItem('navOpen',o?'1':'0')}catch(e){}}
 function navInit(){let o=true;try{o=localStorage.getItem('navOpen')!=='0'}catch(e){}setNav(wide.matches&&o)}
-navInit();wide.addEventListener('change',navInit);
+navInit();if(wide.addEventListener)wide.addEventListener('change',navInit);else wide.addListener(navInit);
 $('#menu').addEventListener('click',()=>setNav(!document.body.classList.contains('nav-open'),true));
 $('#scrim').addEventListener('click',()=>setNav(false));
 $('#side').addEventListener('click',e=>{if(e.target.closest('a')&&!wide.matches)setNav(false)});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!wide.matches&&document.body.classList.contains('nav-open')){setNav(false);$('#menu').focus()}});
-new ResizeObserver(()=>document.documentElement.style.setProperty('--hh',$('#top').offsetHeight+'px')).observe($('#top'));
+if(window.ResizeObserver)new ResizeObserver(()=>document.documentElement.style.setProperty('--hh',$('#top').offsetHeight+'px')).observe($('#top'));
+}catch(e){console.error(e)}
 addEventListener('hashchange',()=>{filt={q:'',hide:false,flag:false};editBlk=null;render();scrollTo(0,0)});
 
 /* ---------- boot ---------- */
