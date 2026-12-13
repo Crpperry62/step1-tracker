@@ -368,11 +368,15 @@ document.addEventListener('visibilitychange',async()=>{
 async function signIn(email){
   const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname}});
   if(error){toast('Sign-in failed: '+error.message);return}
-  setOtp(email);toast('Code sent. Check your email.');render();setTimeout(()=>{const c=document.querySelector('#otp input');if(c)c.focus()},50);
+  setOtp(email);toast('Sent. Check your email.');render();setTimeout(()=>{const c=document.querySelector('#otp input');if(c)c.focus()},50);
 }
 async function verifyCode(code){
-  const {error}=await sb.auth.verifyOtp({email:otpEmail,token:code,type:'email'});
-  if(error)toast('That code didn\'t work: '+error.message+'. Use the newest email, or send a new code.');else{setOtp('');toast('Signed in')}
+  let args;
+  const m=/[?&#]token=([^&#\s]+)/.exec(code);
+  if(m){const t=/[?&#]type=([a-z_]+)/.exec(code);args={token_hash:decodeURIComponent(m[1]),type:t?t[1]:'magiclink'}}
+  else{code=code.replace(/\s/g,'');if(!/^\d{6,10}$/.test(code)){toast('Paste the whole link from the email, or type the number code.');return}args={email:otpEmail,token:code,type:'email'}}
+  const {error}=await sb.auth.verifyOtp(args);
+  if(error)toast('That code didn\'t work: '+error.message+'. Use the newest email, or send a new one.');else{setOtp('');toast('Signed in')}
 }
 function busy(){const a=document.activeElement;return a&&a.matches&&a.matches('main input[type=text],main input[type=number],main textarea')}
 
@@ -451,7 +455,7 @@ ${fl.map(x=>`<tr><td>${esc(x.o.name)}</td><td>${esc(D.res[x.r].name)}</td><td cl
 </tbody></table></div>`:`<p class="muted">Nothing to unsuspend.</p>`}
 </section>
 <section class="card" id="account"><h2>Account &amp; sync</h2>
-${!sb?`<p class="note">Sync isn't set up yet, so progress is saved in this browser only. See the README for the Supabase setup.</p>`:user?`<p class="note">Signed in as <b>${esc(user.email||'')}</b>. Your progress syncs across every device where you sign in.</p><button class="btn ghost" data-act="signout">Sign out</button>`:`<p class="note">${APP?'Sign in with the code from your email. (The link in the email opens Safari, not this app.)':'Sign in with your email to sync your phone and laptop. No password.'}</p><form class="tools" id="signin"><input type="text" inputmode="email" autocomplete="email" name="email" placeholder="you@example.com" aria-label="Email" value="${esc(otpEmail)}" required><button class="btn${otpEmail?' ghost':''}">${otpEmail?'Send a new code':'Email me a code'}</button></form>${otpEmail?`<p class="note">Type the code from the email sent to <b>${esc(otpEmail)}</b>${APP?'':', or tap the link in it'}.</p><form class="tools" id="otp"><input type="text" inputmode="numeric" autocomplete="one-time-code" name="code" placeholder="Code" aria-label="Sign-in code" style="max-width:12em" required><button class="btn">Sign in</button></form>`:''}`}
+${!sb?`<p class="note">Sync isn't set up yet, so progress is saved in this browser only. See the README for the Supabase setup.</p>`:user?`<p class="note">Signed in as <b>${esc(user.email||'')}</b>. Your progress syncs across every device where you sign in.</p><button class="btn ghost" data-act="signout">Sign out</button>`:`<p class="note">${APP?'Sign in by pasting the link from your email here. (Tapping the link opens Safari, not this app.)':'Sign in with your email to sync your phone and laptop. No password.'}</p><form class="tools" id="signin"><input type="text" inputmode="email" autocomplete="email" name="email" placeholder="you@example.com" aria-label="Email" value="${esc(otpEmail)}" required><button class="btn${otpEmail?' ghost':''}">${otpEmail?'Send a new email':'Email me a sign-in link'}</button></form>${otpEmail?`<p class="note">${APP?`In Mail, press and hold the <b>Log In</b> link in the email to <b>${esc(otpEmail)}</b>, tap <b>Copy Link</b>, then paste it here.`:`Tap the link in the email to <b>${esc(otpEmail)}</b>, or paste it here.`}</p><form class="tools" id="otp"><input type="text" autocomplete="one-time-code" autocapitalize="off" autocorrect="off" spellcheck="false" name="code" placeholder="Paste the link (or a code)" aria-label="Sign-in link or code" class="w" style="flex:1 1 220px" required><button class="btn">Sign in</button></form>`:''}`}
 </section>
 <section class="card"><h2>Backup</h2>
 <p class="note">Progress saves automatically. This is an extra copy.</p>
@@ -765,7 +769,7 @@ document.addEventListener('toggle',e=>{const d=e.target;if(!d.matches||!d.matche
 document.addEventListener('submit',e=>{
   const f=e.target;
   if(f.id==='signin'){e.preventDefault();const em=new FormData(f).get('email').trim();if(em)signIn(em);return}
-  if(f.id==='otp'){e.preventDefault();const c=new FormData(f).get('code').replace(/\s/g,'');if(c)verifyCode(c);return}
+  if(f.id==='otp'){e.preventDefault();const c=new FormData(f).get('code').trim();if(c)verifyCode(c);return}
   if(!f.matches('form.blk'))return;e.preventDefault();
   if(!editable){toast('Still loading your saved progress…');return}
   const fd=new FormData(f),q=num(fd.get('q')),c=num(fd.get('c'));
