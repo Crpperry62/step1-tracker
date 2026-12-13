@@ -138,6 +138,9 @@ textarea{width:100%;min-height:120px;font-size:13px;font-family:ui-monospace,mon
 .legend2{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px;color:var(--sub)}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--sub)}.stack td:empty{display:none}.bar{grid-template-columns:1fr auto}.bar .track{grid-column:1/-1;grid-row:2}}
 .plan{min-width:1250px}
+.dwrap{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.dclr{border:1px solid var(--line);background:var(--panel);color:var(--sub);border-radius:8px;width:36px;height:36px;font-size:20px;line-height:1;flex:none}
+.dclr:hover{color:var(--mag);border-color:var(--mag)}
 table.vt td:nth-child(3)::after{content:none}
 @media(max-width:699px){
  .ankibar,.bar0 h1 .full{display:none}
@@ -391,7 +394,7 @@ function render(){
   $('#cd').textContent=days+' days to Step 1 · Sat Apr 3';
   const ad=S.anki&&S.anki.src==='ankiconnect'?S.anki.date:S.set.ankiDate,age=ad?Math.round((pd(TODAY())-pd(ad))/864e5):null,stale=age==null||age>=7;
   $('#ankibar').innerHTML=`<button data-act="ankisync"${editable&&!syncing?'':' disabled'}>${stale?'<span class="dot" aria-hidden="true"></span>':''}${syncing?'Syncing…':'Sync from Anki'}</button><span class="${stale?'stale':''}">${age==null?'Not synced yet':age===0?'Anki synced today':age===1?'Anki synced yesterday':'Anki synced '+age+' days ago'}${stale&&age!=null?' · time to sync':''}</span>`;
-  $('#sidefoot').innerHTML=`<span style="font-size:12px">Version Dec 13</span><span>${stale?'<span class="dot" aria-hidden="true"></span> ':''}${age==null?'Anki not synced yet':age===0?'Anki synced today':age===1?'Anki synced yesterday':'Anki synced '+age+' days ago'}</span><button class="btn ghost sm" data-act="ankisync"${editable&&!syncing?'':' disabled'}>${syncing?'Syncing…':'Sync from Anki'}</button>`;
+  $('#sidefoot').innerHTML=`<span style="font-size:12px">Version Dec 13b</span><span>${stale?'<span class="dot" aria-hidden="true"></span> ':''}${age==null?'Anki not synced yet':age===0?'Anki synced today':age===1?'Anki synced yesterday':'Anki synced '+age+' days ago'}</span><button class="btn ghost sm" data-act="ankisync"${editable&&!syncing?'':' disabled'}>${syncing?'Syncing…':'Sync from Anki'}</button>`;
   $('#app').innerHTML=(sb&&!user&&mode==='local'?`<p class="banner">This device isn't signed in, so it isn't syncing. <button class="btn sm" data-act="gosignin">Sign in</button></p>`:'')+(editable?'':`<p class="banner">${mode==='loading'&&!loadErr?'Loading your saved progress… Boxes unlock as soon as it loads.':'Couldn\'t load your saved progress'+(loadErr?': '+esc(loadErr):'')+'. Your boxes are locked so nothing gets overwritten.'} <button class="btn sm" data-act="retry">Try again</button></p>`)+(V[v]||V.today)();
   if(v==='charts')drawCharts();
   if(fid){const e=document.getElementById(fid);if(e)e.focus({preventScroll:true})}
@@ -411,7 +414,7 @@ V.today=()=>{
   const res=RES.map(r=>{const s=resStats(r);return bar(D.res[r].name,s.done,s.tot)}).join('');
   const fa=(s=>bar('First Aid',s.d,s.t))(faStats());
   const qb=['uworld','amboss'].map(b=>{const s=qbStats(b),n=b==='uworld'?'UWorld':'AMBOSS';return s.total?bar(n+' questions',s.q,s.total,s.q+' / '+s.total+' · avg '+pct(s.p),1):`<div class="bar"><span>${n} questions</span><span class="muted">${s.q} done · avg ${pct(s.p)} · <a href="#${b}">enter bank total</a></span><span></span></div>`}).join('');
-  const nextTest=D.tests.filter(x=>{const st=S.test[x[0]]||{};return !st.taken&&(st.planned||x[4])&&(st.planned||x[4])>=t}).sort((a,b)=>((S.test[a[0]]||{}).planned||a[4]).localeCompare((S.test[b[0]]||{}).planned||b[4]))[0];
+  const nextTest=D.tests.filter(x=>{const st=S.test[x[0]]||{};return !st.taken&&tPlan(x)&&tPlan(x)>=t}).sort((a,b)=>tPlan(a).localeCompare(tPlan(b)))[0];
   return `
 <section class="hero">
  <div class="card today">
@@ -442,7 +445,7 @@ V.today=()=>{
    <div class="fig"><b>${qAll} / ${cumQ}</b><span>questions done / planned by today</span></div>
    <div class="fig${cardsF?' hot':''}"><b>${cardsF}</b><span>cards to unsuspend in ${fl.length} finished video${fl.length===1?'':'s'}</span></div>
   </div>
-  ${nextTest?`<p class="muted" style="margin-top:14px">Next practice exam: <b>${esc(nextTest[1])}</b> on ${fmtD((S.test[nextTest[0]]||{}).planned||nextTest[4])}.</p>`:''}
+  ${nextTest?`<p class="muted" style="margin-top:14px">Next practice exam: <b>${esc(nextTest[1])}</b> on ${fmtD(tPlan(nextTest))}.</p>`:''}
  </div>
 </section>
 <section class="card"><h2>Progress</h2><div class="bars">${res}${fa}${qb}</div></section>
@@ -493,7 +496,7 @@ function resView(r){
 <td class="n"><input type="number" min="0" id="vl-${id}" class="${o.len==null&&st.len==null?'blank':''}" data-k="vlen" data-r="${r}" data-i="${o.row}" value="${esc(L??'')}" aria-label="Length in minutes" style="width:4.5em"${dis()}></td>
 <td class="n">${ankiV(r,o).cards}</td><td class="n">${ankiV(r,o).uns}</td>
 <td>${ss?`<span class="flag">${ss} suspended</span>`:(st.d&&ankiV(r,o).cards>ankiV(r,o).uns&&st.u?'<span class="okc">Unsuspended</span>':'')}</td>
-<td><input type="date" id="vt-${id}" data-k="vdt" data-r="${r}" data-i="${o.row}" value="${esc(st.dt||'')}" aria-label="Date done"${dis()}></td>
+<td><span class="dwrap"><input type="date" id="vt-${id}" data-k="vdt" data-r="${r}" data-i="${o.row}" value="${esc(st.dt||'')}" aria-label="Date done"${dis()}>${st.dt?`<button type="button" class="dclr" data-act="dclear" aria-label="Clear date"${dis()}>×</button>`:''}</span></td>
 <td>${copyBtn('"'+o.q+'"','Copy<span class="hm"> search</span>')}</td></tr>`};
   const head=`<thead><tr><th>Done</th><th>Video</th><th class="n">Min</th><th class="n">v12 cards</th><th class="n">Unsusp. ${S.anki?esc(pd(S.anki.date).toLocaleDateString(undefined,{month:'short',day:'numeric'})):'Nov 30'}</th><th>Anki flag</th><th>Date done</th><th>Anki search</th></tr></thead>`;
   const body=g=>{let h='';for(const k of g.kids){if(k.kids){const inner=k.kids.filter(o=>!o.kids&&match(o));if(filtering&&!inner.length)continue;const gs=groupStats(r,k);h+=`<tr class="h2row"><td></td><td colspan="7">${esc(k.name)} <span class="muted">· ${gs.d}/${gs.t} done · ${Math.round(gs.m)} min · ${gs.c} cards</span></td></tr>`+inner.map(vrow).join('')}else if(match(k))h+=vrow(k)}return h};
@@ -554,6 +557,7 @@ ${s.bl.slice().reverse().map(b=>`<tr><td>${fmtD(b.date)}</td><td class="n">${esc
 }
 V.uworld=()=>qbView('uworld');V.amboss=()=>qbView('amboss');
 
+function tPlan(x){const p=(S.test[x[0]]||{}).planned;return p==='-'?'':(p||x[4]||'')}
 function testsTaken(){return D.tests.map(x=>({x,s:S.test[x[0]]||{}})).filter(o=>o.s.taken&&o.s.dt&&num(o.s.pct)!=null).sort((a,b)=>a.s.dt.localeCompare(b.s.dt))}
 V.tests=()=>{
   const tk=testsTaken(),l3=tk.slice(-3),avg=l3.length?l3.reduce((a,o)=>a+num(o.s.pct),0)/l3.length:null;
@@ -564,9 +568,9 @@ V.tests=()=>{
 <p class="note">Log % correct or pass probability, whichever the report gives.</p>
 <div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Exam</th><th>Status</th><th>Planned</th><th>Taken</th><th>Date taken</th><th>% correct</th><th>Pass prob.</th><th>What to review</th></tr></thead><tbody>
 ${D.tests.map(x=>{const s=S.test[x[0]]||{},n=x[0];return `<tr><td>${n}</td><td><b>${esc(x[1])}</b><br><span class="muted">${esc(x[2])}</span></td><td>${x[3]==='Available'?esc(x[3]):`<span class="flag">${esc(x[3])}</span>`}</td>
-<td><input type="date" id="tp-${n}" data-k="test" data-i="${n}" data-f="planned" value="${esc(s.planned||x[4]||'')}"${dis()} aria-label="Planned date"></td>
+<td><span class="dwrap"><input type="date" id="tp-${n}" data-k="test" data-i="${n}" data-f="planned" value="${esc(tPlan(x)||'')}"${dis()} aria-label="Planned date">${tPlan(x)?`<button type="button" class="dclr" data-act="dclear" aria-label="Clear date"${dis()}>×</button>`:''}</span></td>
 <td><label class="ck"><input type="checkbox" id="tt-${n}" data-k="test" data-i="${n}" data-f="taken"${s.taken?' checked':''}${dis()} aria-label="Taken"></label></td>
-<td><input type="date" id="td-${n}" data-k="test" data-i="${n}" data-f="dt" value="${esc(s.dt||'')}"${dis()} aria-label="Date taken"></td>
+<td><span class="dwrap"><input type="date" id="td-${n}" data-k="test" data-i="${n}" data-f="dt" value="${esc(s.dt||'')}"${dis()} aria-label="Date taken">${s.dt?`<button type="button" class="dclr" data-act="dclear" aria-label="Clear date"${dis()}>×</button>`:''}</span></td>
 <td><input type="number" min="0" max="100" step="0.1" id="tc-${n}" data-k="test" data-i="${n}" data-f="pct" value="${esc(s.pct??'')}"${dis()} aria-label="Percent correct"></td>
 <td><input type="text" id="tb-${n}" data-k="test" data-i="${n}" data-f="pass" value="${esc(s.pass??'')}" style="width:6em"${dis()} aria-label="Pass probability"></td>
 <td><input type="text" id="tr-${n}" data-k="test" data-i="${n}" data-f="review" value="${esc(s.review??'')}" style="width:14em"${dis()} aria-label="What to review"></td></tr>`}).join('')}
@@ -758,7 +762,7 @@ function onChange(e){
   else if(k==='fa'){S.fa[row]=el.checked?[1,0,0]:[0,0,0];save('fa')}
   else if(k==='day'){const d=el.dataset.d,f=el.dataset.f,o={...(S.day[d]||{})};o[f]=el.type==='checkbox'?(el.checked?1:0):el.type==='number'?num(el.value):el.value;for(const x in o)if(o[x]==null||o[x]===''||o[x]===0)delete o[x];if(Object.keys(o).length)S.day[d]=o;else delete S.day[d];save('day-'+d)}
   else if(k==='set'){const f=el.dataset.f;S.set[f]=el.type==='number'?num(el.value):el.value;if(f.startsWith('anki-'))S.set.ankiDate=TODAY();if(S.set[f]==null||S.set[f]==='')delete S.set[f];save('set')}
-  else if(k==='test'){const n=el.dataset.i,f=el.dataset.f,o={...(S.test[n]||{})};o[f]=el.type==='checkbox'?(el.checked?1:0):el.type==='number'?num(el.value):el.value;if(f==='taken'&&el.checked&&!o.dt)o.dt=TODAY();for(const x in o)if(o[x]==null||o[x]===''||o[x]===0)delete o[x];if(Object.keys(o).length)S.test[n]=o;else delete S.test[n];save('test-'+n)}
+  else if(k==='test'){const n=el.dataset.i,f=el.dataset.f,o={...(S.test[n]||{})};o[f]=f==='planned'&&!el.value?'-':el.type==='checkbox'?(el.checked?1:0):el.type==='number'?num(el.value):el.value;if(f==='taken'&&el.checked&&!o.dt)o.dt=TODAY();for(const x in o)if(o[x]==null||o[x]===''||o[x]===0)delete o[x];if(Object.keys(o).length)S.test[n]=o;else delete S.test[n];save('test-'+n)}
   else if(k==='rev'){const b=S.blk[row];if(b){S.blk[row]={...b,rev:el.checked?1:0};save('blk-'+row)}}
   render();
 }
@@ -782,6 +786,7 @@ document.addEventListener('submit',e=>{
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act]');if(!b||b.tagName==='INPUT')return;const a=b.dataset.act;
   if(a==='copy'){try{await navigator.clipboard.writeText(b.dataset.q);toast('Copied. Paste it into Anki\'s Browse search.')}catch(err){$('#bk')?($('#bk').value=b.dataset.q):0;toast('Copy was blocked. '+($('#bk')?'The search is in the Backup box below.':'Select the text and copy it yourself.'))}}
+  else if(a==='dclear'){const i=b.parentElement.querySelector('input');if(i&&!i.disabled){i.value='';i.dispatchEvent(new Event('change',{bubbles:true}))}}
   else if(a==='retry'){location.reload()}
   else if(a==='gosignin'){if(route()!=='today'){location.hash='today';await new Promise(f=>setTimeout(f,60))}const e=document.getElementById('account');if(e){e.scrollIntoView({block:'start'});const i=e.querySelector('input');if(i)i.focus({preventScroll:true})}}
   else if(a==='signout'){await sb.auth.signOut();toast('Signed out')}
