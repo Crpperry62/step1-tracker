@@ -24,7 +24,7 @@ It's a static site (plain HTML and JavaScript, no build step), hosted on GitHub 
 4. Open **Project Settings > API** (or the **Connect** button) and copy the **Project URL** and the **publishable** key (older projects call it the `anon` `public` key). Never use the `service_role` / secret key here.
 5. Put both into `config.js` and commit.
 6. Open the site, go to **Today > Account & sync**, enter your email, and click the link Supabase emails you. Do this on each device.
-7. For signing in from the home-screen app: open **Authentication > Emails > Templates > Magic Link** and add a line such as `<p>Or enter this code: {{ .Token }}</p>` to the message, then Save. On iPhone the home-screen app keeps its own sign-in separate from Safari, so there you type the code instead of tapping the link.
+7. For signing in from the home-screen app: open **Authentication > Emails** (or **Email Templates**). In the **Magic Link** template, and also in **Confirm signup**, add `<p>Your code: {{ .Token }}</p>` to the message body and Save. The app asks for that code, because the link in the email opens Safari, which keeps a separate sign-in from the home-screen app.
 8. Optional, after you've signed in once: in **Authentication > Sign In / Providers**, turn off **Allow new users to sign up** so nobody else can make an account on your project.
 
 Free Supabase projects pause after a week with no activity; opening the dashboard and clicking **Restore** wakes them up, and no data is lost.
