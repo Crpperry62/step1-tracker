@@ -392,7 +392,7 @@ function render(){
   $('#cd').textContent=days+' days to Step 1 · Sat Apr 3';
   const ad=S.anki&&S.anki.src==='ankiconnect'?S.anki.date:S.set.ankiDate,age=ad?Math.round((pd(TODAY())-pd(ad))/864e5):null,stale=age==null||age>=7;
   $('#ankibar').innerHTML=`<button data-act="ankisync"${editable&&!syncing?'':' disabled'}>${stale?'<span class="dot" aria-hidden="true"></span>':''}${syncing?'Syncing…':'Sync from Anki'}</button><span class="${stale?'stale':''}">${age==null?'Not synced yet':age===0?'Anki synced today':age===1?'Anki synced yesterday':'Anki synced '+age+' days ago'}${stale&&age!=null?' · time to sync':''}</span>`;
-  $('#sidefoot').innerHTML=`<span style="font-size:12px">Version Dec 13f</span><span>${stale?'<span class="dot" aria-hidden="true"></span> ':''}${age==null?'Anki not synced yet':age===0?'Anki synced today':age===1?'Anki synced yesterday':'Anki synced '+age+' days ago'}</span><button class="btn ghost sm" data-act="ankisync"${editable&&!syncing?'':' disabled'}>${syncing?'Syncing…':'Sync from Anki'}</button>`;
+  $('#sidefoot').innerHTML=`<span style="font-size:12px">Version Dec 13g</span><span>${stale?'<span class="dot" aria-hidden="true"></span> ':''}${age==null?'Anki not synced yet':age===0?'Anki synced today':age===1?'Anki synced yesterday':'Anki synced '+age+' days ago'}</span><button class="btn ghost sm" data-act="ankisync"${editable&&!syncing?'':' disabled'}>${syncing?'Syncing…':'Sync from Anki'}</button>`;
   $('#app').innerHTML=(sb&&!user&&mode==='local'?`<p class="banner">This device isn't signed in, so it isn't syncing. <button class="btn sm" data-act="gosignin">Sign in</button></p>`:'')+(editable?'':`<p class="banner">${mode==='loading'&&!loadErr?'Loading your saved progress… Boxes unlock as soon as it loads.':'Couldn\'t load your saved progress'+(loadErr?': '+esc(loadErr):'')+'. Your boxes are locked so nothing gets overwritten.'} <button class="btn sm" data-act="retry">Try again</button></p>`)+(V[v]||V.today)();
   for(const d of $('#app').querySelectorAll('input[type=date][data-v]'))d.value=d.dataset.v;
   if(v==='charts')drawCharts();
@@ -747,6 +747,7 @@ function drawCharts(){
 
 /* ---------- events ---------- */
 function setV(r,row,patch){const cur={...(S.v[r][row]||{}),...patch};for(const k in cur)if(cur[k]==null||cur[k]===''||cur[k]===0&&k!=='len')delete cur[k];if(Object.keys(cur).length)S.v[r][row]=cur;else delete S.v[r][row];save('v-'+r+'-'+IDX[r].h1of[row])}
+let dateDirty=false;
 function onChange(e){
   const el=e.target,k=el.dataset.k;
   if(el.id==='fh'){filt.hide=el.checked;return render()}
@@ -763,10 +764,12 @@ function onChange(e){
   else if(k==='set'){const f=el.dataset.f;S.set[f]=el.type==='number'?num(el.value):el.value;if(f.startsWith('anki-'))S.set.ankiDate=TODAY();if(S.set[f]==null||S.set[f]==='')delete S.set[f];save('set')}
   else if(k==='test'){const n=el.dataset.i,f=el.dataset.f,o={...(S.test[n]||{})};o[f]=f==='planned'&&!el.value?'-':el.type==='checkbox'?(el.checked?1:0):el.type==='number'?num(el.value):el.value;if(f==='taken'&&el.checked&&!o.dt)o.dt=TODAY();for(const x in o)if(o[x]==null||o[x]===''||o[x]===0)delete o[x];if(Object.keys(o).length)S.test[n]=o;else delete S.test[n];save('test-'+n)}
   else if(k==='rev'){const b=S.blk[row];if(b){S.blk[row]={...b,rev:el.checked?1:0};save('blk-'+row)}}
+  if(el.type==='date'&&document.activeElement===el){dateDirty=true;return}
   render();
 }
 document.addEventListener('change',e=>{if(e.target.closest('main'))onChange(e)});
-document.addEventListener('input',e=>{const t=e.target;if(t.type==='date'&&!t.value&&t.dataset.v&&t.dataset.k&&t.closest('main'))onChange(e)});
+document.addEventListener('input',e=>{const t=e.target;if(t.type==='date'&&!t.value&&t.dataset.k&&t.closest('main'))onChange(e)});
+document.addEventListener('focusout',e=>{if(e.target.type==='date'&&dateDirty){dateDirty=false;setTimeout(render,0)}});
 let fq=null;
 document.addEventListener('input',e=>{if(e.target.id==='flt'){clearTimeout(fq);fq=setTimeout(()=>{filt.q=e.target.value.trim();render()},250)}});
 document.addEventListener('toggle',e=>{const d=e.target;if(!d.matches||!d.matches('details.sec'))return;const id=d.dataset.sec;if(d.open&&!open.has(id)){open.add(id);if(!filt.q&&!filt.hide&&!filt.flag)render()}else if(!d.open)open.delete(id)},true);
