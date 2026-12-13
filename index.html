@@ -368,15 +368,15 @@ document.addEventListener('visibilitychange',async()=>{
 async function signIn(email){
   const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname}});
   if(error){toast('Sign-in failed: '+error.message);return}
-  setOtp(email);toast('Sent. Check your email.');render();setTimeout(()=>{const c=document.querySelector('#otp input');if(c)c.focus()},50);
+  setOtp(email);toast('Code sent. Check your email.');render();setTimeout(()=>{const c=document.querySelector('#otp input');if(c)c.focus()},50);
 }
 async function verifyCode(code){
   let args;
   const m=/[?&#]token=([^&#\s]+)/.exec(code);
   if(m){const t=/[?&#]type=([a-z_]+)/.exec(code);args={token_hash:decodeURIComponent(m[1]),type:t?t[1]:'magiclink'}}
-  else{code=code.replace(/\s/g,'');if(!/^\d{6,10}$/.test(code)){toast('Paste the whole link from the email, or type the number code.');return}args={email:otpEmail,token:code,type:'email'}}
+  else{code=code.replace(/\s/g,'');if(!/^\d{6,10}$/.test(code)){toast('Type the number code from the email.');return}args={email:otpEmail,token:code,type:'email'}}
   const {error}=await sb.auth.verifyOtp(args);
-  if(error)toast('That code didn\'t work: '+error.message+'. Use the newest email, or send a new one.');else{setOtp('');toast('Signed in')}
+  if(error)toast('That code didn\'t work: '+error.message+'. Use the newest email, or send a new code.');else{setOtp('');toast('Signed in')}
 }
 function busy(){const a=document.activeElement;return a&&a.matches&&a.matches('main input[type=text],main input[type=number],main textarea')}
 
@@ -391,7 +391,7 @@ function render(){
   $('#cd').textContent=days+' days to Step 1 · Sat Apr 3';
   const ad=S.anki&&S.anki.src==='ankiconnect'?S.anki.date:S.set.ankiDate,age=ad?Math.round((pd(TODAY())-pd(ad))/864e5):null,stale=age==null||age>=7;
   $('#ankibar').innerHTML=`<button data-act="ankisync"${editable&&!syncing?'':' disabled'}>${stale?'<span class="dot" aria-hidden="true"></span>':''}${syncing?'Syncing…':'Sync from Anki'}</button><span class="${stale?'stale':''}">${age==null?'Not synced yet':age===0?'Anki synced today':age===1?'Anki synced yesterday':'Anki synced '+age+' days ago'}${stale&&age!=null?' · time to sync':''}</span>`;
-  $('#sidefoot').innerHTML=`<span>${stale?'<span class="dot" aria-hidden="true"></span> ':''}${age==null?'Anki not synced yet':age===0?'Anki synced today':age===1?'Anki synced yesterday':'Anki synced '+age+' days ago'}</span><button class="btn ghost sm" data-act="ankisync"${editable&&!syncing?'':' disabled'}>${syncing?'Syncing…':'Sync from Anki'}</button>`;
+  $('#sidefoot').innerHTML=`<span style="font-size:12px">Version Dec 13</span><span>${stale?'<span class="dot" aria-hidden="true"></span> ':''}${age==null?'Anki not synced yet':age===0?'Anki synced today':age===1?'Anki synced yesterday':'Anki synced '+age+' days ago'}</span><button class="btn ghost sm" data-act="ankisync"${editable&&!syncing?'':' disabled'}>${syncing?'Syncing…':'Sync from Anki'}</button>`;
   $('#app').innerHTML=(sb&&!user&&mode==='local'?`<p class="banner">This device isn't signed in, so it isn't syncing. <button class="btn sm" data-act="gosignin">Sign in</button></p>`:'')+(editable?'':`<p class="banner">${mode==='loading'&&!loadErr?'Loading your saved progress… Boxes unlock as soon as it loads.':'Couldn\'t load your saved progress'+(loadErr?': '+esc(loadErr):'')+'. Your boxes are locked so nothing gets overwritten.'} <button class="btn sm" data-act="retry">Try again</button></p>`)+(V[v]||V.today)();
   if(v==='charts')drawCharts();
   if(fid){const e=document.getElementById(fid);if(e)e.focus({preventScroll:true})}
@@ -455,7 +455,7 @@ ${fl.map(x=>`<tr><td>${esc(x.o.name)}</td><td>${esc(D.res[x.r].name)}</td><td cl
 </tbody></table></div>`:`<p class="muted">Nothing to unsuspend.</p>`}
 </section>
 <section class="card" id="account"><h2>Account &amp; sync</h2>
-${!sb?`<p class="note">Sync isn't set up yet, so progress is saved in this browser only. See the README for the Supabase setup.</p>`:user?`<p class="note">Signed in as <b>${esc(user.email||'')}</b>. Your progress syncs across every device where you sign in.</p><button class="btn ghost" data-act="signout">Sign out</button>`:`<p class="note">${APP?'Sign in by pasting the link from your email here. (Tapping the link opens Safari, not this app.)':'Sign in with your email to sync your phone and laptop. No password.'}</p><form class="tools" id="signin"><input type="text" inputmode="email" autocomplete="email" name="email" placeholder="you@example.com" aria-label="Email" value="${esc(otpEmail)}" required><button class="btn${otpEmail?' ghost':''}">${otpEmail?'Send a new email':'Email me a sign-in link'}</button></form>${otpEmail?`<p class="note">${APP?`In Mail, press and hold the <b>Log In</b> link in the email to <b>${esc(otpEmail)}</b>, tap <b>Copy Link</b>, then paste it here.`:`Tap the link in the email to <b>${esc(otpEmail)}</b>, or paste it here.`}</p><form class="tools" id="otp"><input type="text" autocomplete="one-time-code" autocapitalize="off" autocorrect="off" spellcheck="false" name="code" placeholder="Paste the link (or a code)" aria-label="Sign-in link or code" class="w" style="flex:1 1 220px" required><button class="btn">Sign in</button></form>`:''}`}
+${!sb?`<p class="note">Sync isn't set up yet, so progress is saved in this browser only. See the README for the Supabase setup.</p>`:user?`<p class="note">Signed in as <b>${esc(user.email||'')}</b>. Your progress syncs across every device where you sign in.</p><button class="btn ghost" data-act="signout">Sign out</button>`:`<form class="tools" id="signin"><input type="text" inputmode="email" autocomplete="email" autocapitalize="off" name="email" placeholder="Email" aria-label="Email" value="${esc(otpEmail)}" required><button class="btn${otpEmail?' ghost':''}">${otpEmail?'Send a new code':'Email me a code'}</button></form>${otpEmail?`<p class="note">Type the code from the email sent to <b>${esc(otpEmail)}</b>.</p><form class="tools" id="otp"><input type="text" inputmode="numeric" autocomplete="one-time-code" autocapitalize="off" autocorrect="off" spellcheck="false" name="code" placeholder="Code" aria-label="Sign-in code" style="max-width:12em" required><button class="btn">Sign in</button></form>`:''}`}
 </section>
 <section class="card"><h2>Backup</h2>
 <p class="note">Progress saves automatically. This is an extra copy.</p>

@@ -24,7 +24,11 @@ It's a static site (plain HTML and JavaScript, no build step), hosted on GitHub 
 4. Open **Project Settings > API** (or the **Connect** button) and copy the **Project URL** and the **publishable** key (older projects call it the `anon` `public` key). Never use the `service_role` / secret key here.
 5. Put both into `config.js` and commit.
 6. Open the site, go to **Today > Account & sync**, enter your email, and click the link Supabase emails you. Do this on each device.
-7. Signing in from the home-screen app: tapping the email link opens Safari, which keeps a separate sign-in. Instead, press and hold the link in Mail, tap Copy Link (don't open it), and paste it into the box in the app. No template or SMTP changes needed. (If you later set up custom SMTP, you can add `{{ .Token }}` to the Magic Link template and type the number code instead.)
+7. Sign-in codes (needed for the home-screen app, where the email link would open Safari instead): Supabase only lets you edit email templates once custom SMTP is set up. With Gmail:
+   - Turn on 2-Step Verification for the Gmail account, then create an app password at https://myaccount.google.com/apppasswords.
+   - In Supabase: **Authentication > Emails > SMTP Settings**, turn on custom SMTP. Host `smtp.gmail.com`, port `465`, username = the Gmail address, password = the 16-character app password, sender email = the Gmail address, sender name = `Step 1 tracker`. Save.
+   - In **Authentication > Emails > Templates**, open **Magic Link** and add `<p>Your code: {{ .Token }}</p>`; do the same in **Confirm signup**. Save.
+   - In the app, enter your email, tap **Email me a code**, and type the code.
 8. Optional, after you've signed in once: in **Authentication > Sign In / Providers**, turn off **Allow new users to sign up** so nobody else can make an account on your project.
 
 Free Supabase projects pause after a week with no activity; opening the dashboard and clicking **Restore** wakes them up, and no data is lost.
